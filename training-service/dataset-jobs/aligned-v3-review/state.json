@@ -1,0 +1,15 @@
+{
+  "status": "complete",
+  "output": "/home/user1/Desktop/DYNAS/NASimEmu-agents/training_data/llm_teacher_qwen38_aligned_v3_reviewed",
+  "supplement": {
+    "attempts": 94,
+    "valid": 94,
+    "rejected": 0,
+    "goal_counts": {
+      "GAIN_INITIAL_ACCESS": 6,
+      "ESCALATE_PRIVILEGE": 57,
+      "ENUMERATE_HOST": 17,
+      "RECOVER_OR_REPLAN": 14
+    }
+  }
+}

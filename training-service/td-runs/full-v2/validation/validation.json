@@ -1,0 +1,21 @@
+{
+  "purpose": "Pipeline validation only; not evidence of better performance",
+  "arms": {
+    "pendhrl-td-s1": "complete",
+    "pendhrl-goalonly-s1": "complete",
+    "pendhrl-baseline-s1": "complete",
+    "gnn-td-s1": "complete",
+    "gnn-baseline-s1": "complete",
+    "invariant-td-s1": "complete",
+    "invariant-baseline-s1": "complete",
+    "attention-td-s1": "complete",
+    "attention-baseline-s1": "complete"
+  },
+  "status": "complete",
+  "training_epochs": 1,
+  "outer_updates_per_epoch": 1,
+  "batch": 1,
+  "episode_limit": 8,
+  "heldout_episodes_per_scenario_checkpoint": 1,
+  "protocol_unit_tests_passed": 10
+}

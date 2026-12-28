@@ -1,0 +1,17 @@
+{
+  "arm": {
+    "id": "pendhrl-baseline-s1",
+    "model": "pendhrl",
+    "mode": "baseline",
+    "seed": 1
+  },
+  "scenario": "corp_100hosts_dynamic_bridge",
+  "checkpoint_sha256": "3494a40ffe79625ffd864ce574e68d5c3b6c60c254dc42318a42bd27e7b55a4f",
+  "episode_seeds": [
+    900000,
+    900001
+  ],
+  "episodes": 2,
+  "teacher_at_inference": false,
+  "training_mode": false
+}

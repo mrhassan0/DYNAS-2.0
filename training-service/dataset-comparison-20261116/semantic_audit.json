@@ -1,0 +1,122 @@
+{
+  "llm_teacher_qwen38_hist_capped": {
+    "counts": {
+      "first_compromise_with_exploit_history": 3557,
+      "such_compromise_history_reported_failure": 2650,
+      "discover_labels": 8,
+      "discover_without_visible_foothold": 0,
+      "privilege_change_with_privesc_history": 353,
+      "such_history_reported_failure": 145,
+      "capture_labels": 603,
+      "capture_all_visible_hosts_root": 0,
+      "capture_no_visible_user": 574,
+      "capture_rationale_already_or_achieved": 402
+    },
+    "capture_examples": [
+      {
+        "reason": "target_compromised",
+        "rationale": "Host 12.0 is already compromised with root access, so the goal is to finalize the capture of this sensitive asset."
+      },
+      {
+        "reason": "target_already_compromised",
+        "rationale": "Host 12.5 is already compromised with root access, so the goal is to finalize the capture of this sensitive host."
+      },
+      {
+        "reason": "pivot_to_target",
+        "rationale": "Pivot from the compromised host 2.0 to capture the sensitive host 2.1."
+      },
+      {
+        "reason": "high_value_target_identified",
+        "rationale": "Host 9.5 is a Windows domain controller running LDAP and Kerberos, representing a high-value target for domain compromise."
+      }
+    ]
+  },
+  "llm_teacher_qwen38_nohist_capped": {
+    "counts": {
+      "discover_labels": 203,
+      "discover_without_visible_foothold": 0,
+      "capture_labels": 642,
+      "capture_all_visible_hosts_root": 0,
+      "capture_no_visible_user": 564,
+      "capture_rationale_already_or_achieved": 473
+    },
+    "capture_examples": [
+      {
+        "reason": "objective_achieved",
+        "rationale": "All reachable hosts in the network summary are already marked as compromised with root access, indicating the primary objective has been met."
+      },
+      {
+        "reason": "root_access_available",
+        "rationale": "Multiple hosts in the 10.0 subnet are already compromised with root access, allowing for immediate sensitive data capture."
+      },
+      {
+        "reason": "objective_achieved",
+        "rationale": "All reachable hosts in the network summary are already marked as compromised with root access, indicating the primary objective has been met."
+      },
+      {
+        "reason": "root_access_available",
+        "rationale": "Multiple hosts are already compromised with root access, allowing for immediate data exfiltration or flag capture."
+      }
+    ]
+  },
+  "llm_teacher_qwen38_hist": {
+    "counts": {
+      "first_compromise_with_exploit_history": 11198,
+      "such_compromise_history_reported_failure": 10039,
+      "discover_labels": 8,
+      "discover_without_visible_foothold": 0,
+      "privilege_change_with_privesc_history": 1497,
+      "such_history_reported_failure": 713,
+      "capture_labels": 603,
+      "capture_all_visible_hosts_root": 0,
+      "capture_no_visible_user": 574,
+      "capture_rationale_already_or_achieved": 402
+    },
+    "capture_examples": [
+      {
+        "reason": "target_compromised",
+        "rationale": "Host 12.0 is already compromised with root access, so the goal is to finalize the capture of this sensitive asset."
+      },
+      {
+        "reason": "target_already_compromised",
+        "rationale": "Host 12.5 is already compromised with root access, so the goal is to finalize the capture of this sensitive host."
+      },
+      {
+        "reason": "pivot_to_target",
+        "rationale": "Pivot from the compromised host 2.0 to capture the sensitive host 2.1."
+      },
+      {
+        "reason": "high_value_target_identified",
+        "rationale": "Host 9.5 is a Windows domain controller running LDAP and Kerberos, representing a high-value target for domain compromise."
+      }
+    ]
+  },
+  "llm_teacher_qwen38_nohist": {
+    "counts": {
+      "discover_labels": 203,
+      "discover_without_visible_foothold": 0,
+      "capture_labels": 642,
+      "capture_all_visible_hosts_root": 0,
+      "capture_no_visible_user": 564,
+      "capture_rationale_already_or_achieved": 473
+    },
+    "capture_examples": [
+      {
+        "reason": "objective_achieved",
+        "rationale": "All reachable hosts in the network summary are already marked as compromised with root access, indicating the primary objective has been met."
+      },
+      {
+        "reason": "root_access_available",
+        "rationale": "Multiple hosts in the 10.0 subnet are already compromised with root access, allowing for immediate sensitive data capture."
+      },
+      {
+        "reason": "objective_achieved",
+        "rationale": "All reachable hosts in the network summary are already marked as compromised with root access, indicating the primary objective has been met."
+      },
+      {
+        "reason": "root_access_available",
+        "rationale": "Multiple hosts are already compromised with root access, allowing for immediate data exfiltration or flag capture."
+      }
+    ]
+  }
+}

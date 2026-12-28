@@ -1,0 +1,25 @@
+\begin{tikzpicture}[font=\small,box/.style={draw,rounded corners=2pt,align=center,minimum height=11mm,text width=37mm,fill=white},arr/.style={-{Latex[length=2mm]},thick},sup/.style={arr,dashed}]
+\node[box] (collect) at (0,0) {Observed graph states\\Event-driven collection};
+\node[box] (summary) at (4.7,0) {Sanitized summaries\\Observed hosts only};
+\node[box] (teacher) at (9.4,0) {Local offline teacher\\Eight named goals};
+\node[box] (valid) at (14.1,0) {Validate and store\\Keep rejection audit};
+\node[box] (data) at (14.1,-2.05) {Capped dataset\\4,713 training records};
+\node[box] (loss) at (9.4,-2.05) {Weighted goal loss\\Balance; smooth; decay};
+\node[box] (manager) at (4.7,-2.05) {Recurrent manager\\Select or persist goal};
+\node[box] (worker) at (0,-2.05) {Goal-conditioned worker\\Select host and action};
+\node[box] (env) at (0,-4.05) {DYNAS simulator\\CAP: IDS disabled};
+\node[box,text width=81mm] (deploy) at (9.4,-4.05) {Final student checkpoint\\Execution: graph $\rightarrow$ manager $\rightarrow$ worker\\No teacher query at inference};
+\draw[arr] (collect)--(summary);
+\draw[arr] (summary)--(teacher);
+\draw[arr] (teacher)--(valid);
+\draw[arr] (valid)--(data);
+\draw[arr] (data)--(loss);
+\draw[sup] (loss)--(manager);
+\draw[arr] (manager)--(worker);
+\draw[arr] (worker)--(env);
+\draw[arr] (env.east)--(4.7,-4.05)--(manager.south);
+\draw[arr] (manager.south east) -- (deploy.north west);
+\begin{scope}[on background layer]
+\node[draw,fill=black!5,rounded corners,fit=(collect)(summary)(teacher)(valid),inner sep=4mm,label={[font=\bfseries\small]above:Offline annotation: added supervision interface}] {};
+\end{scope}
+\end{tikzpicture}

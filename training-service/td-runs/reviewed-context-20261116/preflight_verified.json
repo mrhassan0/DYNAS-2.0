@@ -1,0 +1,10 @@
+{
+  "verified_at": 1794804211.2474074,
+  "preflight": "/home/user1/Desktop/DYNAS/training-service/td-runs/preflight-reviewed-context-v1",
+  "preflight_manifest_sha256": "c84554fc11e4e4d3481445112242155b18e4c81b973592a022c5a0ef62216c43",
+  "production_manifest_sha256": "7cf6c7fe32f4de66ef85fb7d23de0f917ca406f8eb4d4bf14adefdfa234f4b12",
+  "complete_arms": 9,
+  "evaluation_files": 90,
+  "evaluation_episodes": 180,
+  "used_preflight_returns_to_select_method": false
+}

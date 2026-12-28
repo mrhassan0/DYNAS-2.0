@@ -1,0 +1,44 @@
+{
+  "status": "stopped_by_user",
+  "arms": {
+    "pendhrl-td-s1": {
+      "status": "training",
+      "segments": []
+    },
+    "pendhrl-goalonly-s1": {
+      "status": "pending",
+      "segments": []
+    },
+    "pendhrl-baseline-s1": {
+      "status": "pending",
+      "segments": []
+    },
+    "gnn-td-s1": {
+      "status": "pending",
+      "segments": []
+    },
+    "gnn-baseline-s1": {
+      "status": "pending",
+      "segments": []
+    },
+    "invariant-td-s1": {
+      "status": "pending",
+      "segments": []
+    },
+    "invariant-baseline-s1": {
+      "status": "pending",
+      "segments": []
+    },
+    "attention-td-s1": {
+      "status": "pending",
+      "segments": []
+    },
+    "attention-baseline-s1": {
+      "status": "pending",
+      "segments": []
+    }
+  },
+  "current_arm": "pendhrl-td-s1",
+  "error": "signal 15",
+  "stopped_at": 1794737905.6549044
+}

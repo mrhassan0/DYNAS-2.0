@@ -1,0 +1,17 @@
+{
+  "arm": {
+    "id": "gnn-td-s1",
+    "model": "gnn",
+    "mode": "td",
+    "seed": 1
+  },
+  "scenario": "corp_100hosts_dynamic_bridge",
+  "checkpoint_sha256": "2425b948b935157cb5962843875c40612bece8a77888dfde84aeb9af3424134c",
+  "episode_seeds": [
+    900000,
+    900001
+  ],
+  "episodes": 2,
+  "teacher_at_inference": false,
+  "training_mode": false
+}

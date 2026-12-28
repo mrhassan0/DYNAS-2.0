@@ -1,0 +1,17 @@
+{
+  "arm": {
+    "id": "invariant-td-s1",
+    "model": "invariant",
+    "mode": "td",
+    "seed": 1
+  },
+  "scenario": "corp_100hosts_dynamic",
+  "checkpoint_sha256": "3d7f6c404620cf282d42b681961e56e66bdc5470fd66c9baf30ca362e0b0f4f0",
+  "episode_seeds": [
+    900000,
+    900001
+  ],
+  "episodes": 2,
+  "teacher_at_inference": false,
+  "training_mode": false
+}

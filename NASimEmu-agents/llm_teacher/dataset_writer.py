@@ -23,6 +23,24 @@ DATASET_JSONL_NAME = "dataset.jsonl"
 DATASET_STATES_NAME = "dataset_states.pkl"
 
 
+def load_states(states_path):
+    """Every state in a dataset_states.pkl, in record order. Reads both
+    layouts: one list frame (written by DatasetWriter below) and one frame per
+    state (the qwen3.8 teacher datasets). A truncated last frame ends the read."""
+    states = []
+    with open(states_path, "rb") as f:
+        while True:
+            try:
+                obj = pickle.load(f)
+            except (EOFError, pickle.UnpicklingError):
+                break
+            if isinstance(obj, list):
+                states.extend(obj)
+            else:
+                states.append(obj)
+    return states
+
+
 class DatasetWriter:
     def __init__(self, out_dir):
         self.out_dir = out_dir

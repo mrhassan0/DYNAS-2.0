@@ -31,7 +31,17 @@ def anneal_lambda(step, lambda_start=1.0, lambda_min=0.0, rate=8000.0):
     return lambda_min + (lambda_start - lambda_min) * float(np.exp(-step / rate))
 
 
-def compute_shaping_terms(trace, net, gamma, lambda_t, device):
+def _potential_inputs(net, s_batch):
+    """(batch, batch_ind, num_graphs) in the graph_v2 layout the potentials
+    read. Nets whose observation is not graph_v2 (the matrix-based Invariant /
+    Attention baselines) provide potential_inputs(); the rest use prepare_batch."""
+    if hasattr(net, 'potential_inputs'):
+        return net.potential_inputs(s_batch)
+    _, data_lens, batch, batch_ind, _, _ = net.prepare_batch(s_batch)
+    return batch, batch_ind, len(data_lens)
+
+
+def compute_shaping_terms(trace, net, gamma, lambda_t, device, goals=None):
     """
     trace: list of (s_orig, raw_a, a_cnt, r, s_true, d_true) tuples of length
            config.ppo_t, exactly as built by main.py's inner rollout loop.
@@ -39,6 +49,11 @@ def compute_shaping_terms(trace, net, gamma, lambda_t, device):
            the worker when this step's action was produced.
     net:   the live net instance, used only for its static prepare_batch
            parser (no gradients, no side effects on net's persistent state).
+    goals: optional list (length ppo_t) of goal-index batches used instead of
+           raw_a[2]. The flat baselines (GNN / Invariant / Attention) have no
+           manager subgoal, so main.py passes the goal their auxiliary teacher
+           head predicts for each state; Phi_{g(s)}(s) is then a function of
+           the state alone, i.e. still a potential-based shaping term.
     Returns: list of length ppo_t of numpy float32 arrays, shape [config.batch]
              each -- the shaping term F_t to ADD to that step's env reward.
 
@@ -57,9 +72,8 @@ def compute_shaping_terms(trace, net, gamma, lambda_t, device):
     with torch.no_grad():
         for tau in range(ppo_t):
             s_orig, raw_a, a_cnt, r, s_true, d_true = trace[tau]
-            g_tau = raw_a[2].to(device)
-            _, data_lens, batch, batch_ind, _, _ = net.prepare_batch(s_orig)
-            num_graphs = len(data_lens)
+            g_tau = (raw_a[2] if goals is None else goals[tau]).to(device)
+            batch, batch_ind, num_graphs = _potential_inputs(net, s_orig)
             phi_dict = compute_all_potentials(batch, batch_ind, num_graphs)
             phis.append(select_potential(phi_dict, g_tau))
             dones.append(np.asarray(d_true))

@@ -1,0 +1,22 @@
+[Unit]
+Description=Authorized reviewed TD comparison across four architectures
+ConditionPathExists=/home/user1/Desktop/DYNAS/training-service/td-runs/reviewed-context-20261116/manifest.json
+ConditionPathExists=!/home/user1/Desktop/DYNAS/training-service/td-runs/reviewed-context-20261116/STOP
+
+[Service]
+Type=simple
+WorkingDirectory=/home/user1/Desktop/DYNAS
+Environment=OMP_NUM_THREADS=1
+Environment=MKL_NUM_THREADS=1
+Environment=OPENBLAS_NUM_THREADS=1
+Environment=MPLCONFIGDIR=/tmp/dynas-reviewed-suite-mpl
+ExecStartPre=/home/user1/Desktop/DYNAS/venv/bin/python /home/user1/Desktop/DYNAS/training-service/verify_reviewed_preflight.py /home/user1/Desktop/DYNAS/training-service/td-runs/reviewed-context-20261116 /home/user1/Desktop/DYNAS/training-service/td-runs/preflight-reviewed-context-v1
+ExecStart=/home/user1/Desktop/DYNAS/venv/bin/python -u /home/user1/Desktop/DYNAS/training-service/td-runs/reviewed-context-20261116/source/tools/td_suite.py run /home/user1/Desktop/DYNAS/training-service/td-runs/reviewed-context-20261116 --wait
+Restart=no
+KillMode=control-group
+TimeoutStopSec=90
+StandardOutput=append:/home/user1/Desktop/DYNAS/training-service/td-runs/reviewed-context-20261116/runner.log
+StandardError=append:/home/user1/Desktop/DYNAS/training-service/td-runs/reviewed-context-20261116/runner.log
+
+[Install]
+WantedBy=default.target

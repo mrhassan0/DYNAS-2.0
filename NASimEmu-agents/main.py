@@ -37,6 +37,7 @@ from llm_teacher.reward_shaping import compute_shaping_terms, apply_shaping_to_t
 from llm_teacher.dataset_reader import load_dataset
 from llm_teacher.distillation_loss import goal_distillation_loss
 from llm_teacher.goal_ontology import GOAL_NAMES
+from llm_teacher.flat_guard import guarded_distill_step
 from training_lock import TrainingLockError, acquire_training_lock
 
 # ----------------------------------------------------------------------------------------
@@ -104,7 +105,7 @@ def _print_llm_explainability_brief(current_epoch, goal_hist, args, shaping_rati
 	print(f"\n{'-'*80}")
 	print(f"[LLM EXPLAINABILITY BRIEF] Epoch {current_epoch}")
 	if total > 0:
-		labeled = bool(args.llm_distill)
+		labeled = bool(args.llm_distill or getattr(args, 'dhrl_goal_success', False))
 		tag = "" if labeled else " (unlabeled positional index -- see NOTE at startup)"
 		print(f"  Manager subgoal selections this epoch{tag}:")
 		for idx, name in enumerate(GOAL_NAMES):
@@ -183,6 +184,114 @@ def restore_rng_state(state):
 	if 'torch_cuda' in state and torch.cuda.is_available():
 		torch.cuda.set_rng_state_all(state['torch_cuda'])
 
+def _dataset_fingerprint(dataset_dir):
+	"""sha256 of the teacher dataset's label file (the states file is aligned to it)."""
+	import hashlib
+	path = os.path.join(dataset_dir, 'dataset.jsonl')
+	if not os.path.exists(path):
+		return None
+	h = hashlib.sha256()
+	with open(path, 'rb') as f:
+		for chunk in iter(lambda: f.read(1 << 20), b''):
+			h.update(chunk)
+	return h.hexdigest()
+
+
+# Settings added to run_config after older checkpoints were written. A checkpoint
+# without one of these predates it, so the feature was OFF: resuming is allowed only
+# if the command also leaves it at this value (nothing is invented for old checkpoints).
+_RUN_CONFIG_LATER_DEFAULTS = {
+	'observation_context': False,
+	'td_decision_v6': False,
+	'dhrl_goal_success': False,
+	'dhrl_worker_goal_reward': 0.0,
+	'dhrl_worker_goal_credit': 0.0,
+	'flat_replay_recorded_stop': False,
+	'flat_td_guard': False,
+	'dhrl_replay_true_switch': False,
+	'dhrl_replay_recorded_stop': False,
+	'stop_consistent_v_target': False,
+	'terminate_explore_eps': 0.0,
+	'llm_distill_shuffle_labels': False,
+}
+
+
+def run_config_dict(args, config):
+	"""Every setting that changes what a training run learns; saved in checkpoints and
+	compared on --resume."""
+	from llm_teacher.goal_success import GOAL_SUCCESS_VERSION, GOAL_CREDIT_VERSION
+	A = lambda name, default=None: getattr(args, name, default)
+	distill = bool(A('llm_distill'))
+	ds = A('llm_distill_dataset', '')
+	if distill and not os.path.isabs(ds):
+		ds = os.path.join(os.path.dirname(os.path.abspath(__file__)), ds)
+	cfg = {
+		'scenario': A('scenario', None),
+		'test_scenario': A('test_scenario', None),
+		'net_class': A('net_class', None),
+		'batch': config.batch,
+		'epoch': config.epoch,
+		'max_epochs': config.max_epochs,
+		'seed': config.seed,
+		'opt_lr': config.opt_lr,
+		'initial_alpha_h': config.alpha_h,
+		'episode_step_limit': config.step_limit,
+		'use_a_t': config.use_a_t,
+		'observation_format': config.observation_format,
+		'observation_context': bool(A('observation_context', False)),
+		'td_decision_v6': bool(A('td_decision_v6', False)),
+		'llm_shaping': bool(A('llm_shaping', None)),
+		'llm_distill': distill,
+		'sched_lr_rate': config.sched_lr_rate,
+		'sched_lr_factor': config.sched_lr_factor,
+		'sched_lr_min': config.sched_lr_min,
+		'sched_alpha_h_rate': config.sched_alpha_h_rate,
+		'sched_alpha_h_factor': config.sched_alpha_h_factor,
+		'sched_alpha_h_min': config.sched_alpha_h_min,
+		'force_continue_epochs': A('force_continue_epochs', None),
+		'stop_consistent_v_target': bool(A('stop_consistent_v_target', False)),
+		'terminate_explore_eps': float(A('terminate_explore_eps', 0.0)),
+		'dhrl_goal_success': bool(A('dhrl_goal_success', False)),
+		'dhrl_worker_goal_reward': float(A('dhrl_worker_goal_reward', 0.0)),
+		'dhrl_worker_goal_credit': float(A('dhrl_worker_goal_credit', 0.0)),
+		'flat_replay_recorded_stop': bool(A('flat_replay_recorded_stop', False)),
+		'flat_td_guard': bool(A('flat_td_guard', False)),
+		'dhrl_replay_true_switch': bool(A('dhrl_replay_true_switch', False)),
+		'dhrl_replay_recorded_stop': bool(A('dhrl_replay_recorded_stop', False)),
+		'llm_distill_shuffle_labels': bool(A('llm_distill_shuffle_labels', False)),
+	}
+	if A('dhrl_goal_success', False):
+		cfg['goal_success_version'] = GOAL_SUCCESS_VERSION
+	if A('observation_context', False):
+		from nasimemu.decision_context import runtime_context_version
+		cfg['observation_context_version'] = runtime_context_version()
+	if A('dhrl_worker_goal_credit', 0.0) > 0:
+		cfg['goal_credit_version'] = GOAL_CREDIT_VERSION
+	if A('flat_td_guard', False):
+		from llm_teacher.flat_guard import FLAT_GUARD_VERSION
+		cfg.update(flat_guard_version=FLAT_GUARD_VERSION,
+			flat_td_max_kl=A('flat_td_max_kl', .01),
+			flat_td_max_value_drift=A('flat_td_max_value_drift', .02),
+			flat_td_backtracks=A('flat_td_backtracks', 3))
+	if distill:
+		cfg.update({
+			'llm_distill_dataset': os.path.normpath(ds),
+			'llm_distill_dataset_sha256': _dataset_fingerprint(ds),
+			'llm_distill_split': A('llm_distill_split', None),
+			'llm_distill_warmup_epochs': A('llm_distill_warmup_epochs', None),
+			'llm_distill_lambda_start': A('llm_distill_lambda_start', None),
+			'llm_distill_lambda_rate': A('llm_distill_lambda_rate', None),
+			'llm_distill_rl_only_frac': A('llm_distill_rl_only_frac', None),
+			'llm_distill_batch': A('llm_distill_batch', None),
+			'llm_distill_no_balance': bool(A('llm_distill_no_balance', None)),
+			'llm_distill_label_smooth': A('llm_distill_label_smooth', None),
+			'llm_distill_rewarm_scale': A('llm_distill_rewarm_scale', None),
+		})
+	if A('llm_shaping', None):
+		cfg['llm_shaping_lambda_rate'] = A('llm_shaping_lambda_rate', None)
+	return cfg
+
+
 def make_training_state(step, env_steps_total, episodes_completed, best_value,
 						net, target_net, args, config):
 	"""Build the restart metadata embedded in newly saved checkpoints."""
@@ -199,60 +308,26 @@ def make_training_state(step, env_steps_total, episodes_completed, best_value,
 		'optimizer_state_dict': net.opt.state_dict(),
 		'target_state_dict': target_net.state_dict(),
 		'rng_state': capture_rng_state(),
-		'run_config': {
-			'scenario': args.scenario,
-			'test_scenario': args.test_scenario,
-			'net_class': args.net_class,
-			'batch': config.batch,
-			'epoch': config.epoch,
-			'max_epochs': config.max_epochs,
-			'seed': config.seed,
-			'opt_lr': config.opt_lr,
-			'initial_alpha_h': config.alpha_h,
-			'episode_step_limit': config.step_limit,
-			'use_a_t': config.use_a_t,
-			'observation_format': config.observation_format,
-			'llm_shaping': bool(args.llm_shaping),
-			'llm_distill': bool(args.llm_distill),
-			'sched_lr_rate': config.sched_lr_rate,
-			'sched_lr_factor': config.sched_lr_factor,
-			'sched_lr_min': config.sched_lr_min,
-			'sched_alpha_h_rate': config.sched_alpha_h_rate,
-			'sched_alpha_h_factor': config.sched_alpha_h_factor,
-			'sched_alpha_h_min': config.sched_alpha_h_min,
-		},
+		'run_config': run_config_dict(args, config),
 	}
 
 def validate_resume_run_config(saved, args, config):
 	"""Refuse silent scientific-configuration drift on full-state resumes."""
 	if not saved:
 		return
-	current = {
-		'scenario': args.scenario,
-		'test_scenario': args.test_scenario,
-		'net_class': args.net_class,
-		'batch': config.batch,
-		'epoch': config.epoch,
-		'seed': config.seed,
-		'opt_lr': config.opt_lr,
-		'initial_alpha_h': config.alpha_h,
-		'episode_step_limit': config.step_limit,
-		'use_a_t': config.use_a_t,
-		'observation_format': config.observation_format,
-		'llm_shaping': bool(args.llm_shaping),
-		'llm_distill': bool(args.llm_distill),
-		'sched_lr_rate': config.sched_lr_rate,
-		'sched_lr_factor': config.sched_lr_factor,
-		'sched_lr_min': config.sched_lr_min,
-		'sched_alpha_h_rate': config.sched_alpha_h_rate,
-		'sched_alpha_h_factor': config.sched_alpha_h_factor,
-		'sched_alpha_h_min': config.sched_alpha_h_min,
-	}
+	current = run_config_dict(args, config)
+	current.pop('max_epochs', None)   # may be extended on resume, checked below
 	mismatches = [
 		f"{key}: checkpoint={saved[key]!r}, command={value!r}"
 		for key, value in current.items()
 		if key in saved and saved[key] != value
 	]
+	for key, default in _RUN_CONFIG_LATER_DEFAULTS.items():
+		if key not in saved and current.get(key, default) != default:
+			mismatches.append(f"{key}: checkpoint predates this setting (so it was {default!r}), command={current[key]!r}")
+	unverifiable = sorted(k for k in current if k not in saved and k not in _RUN_CONFIG_LATER_DEFAULTS)
+	if unverifiable:
+		print(f"[resume] WARNING: the checkpoint does not record {', '.join(unverifiable)}; these cannot be checked.")
 	if mismatches:
 		raise SystemExit(
 			"Resume command does not match the checkpoint's training configuration:\n  "
@@ -353,13 +428,15 @@ def get_args(problem_config):
 
 	parser.add_argument('--trace', action='store_const', const=True, help="Show trace of the agent")
 	parser.add_argument('--eval', action='store_const', const=True, help="Evaluate the agent")
+	parser.add_argument('--eval_problems',type=int,default=100,help='Number of episodes per evaluation split.')
+	parser.add_argument('--eval_batch',type=int,default=64,help='Parallel environments per evaluation split.')
 	parser.add_argument('--debug', action='store_const', const=True, help="Debug the agent")
 	parser.add_argument('--calc_baseline', action='store_const', const=True, help="Calculate required steps of a baseline agent")
 	
 	parser.add_argument('--no_debug', action='store_const', const=True, help="Do not debug the agent")
 
 	# LLM-augmented Pen-DHRL (docs/llm_integration_plan.pdf, condition C2)
-	parser.add_argument('--llm_shaping', action='store_const', const=True, help="Enable LLM-authored potential-based reward shaping over the active semantic subgoal (condition C2). Requires -net_class NASimNetDHRL.")
+	parser.add_argument('--llm_shaping', action='store_const', const=True, help="Enable LLM-authored potential-based reward shaping over the active semantic subgoal (condition C2). NASimNetDHRL uses its manager subgoal; the flat baselines (NASimNetGNN_MAct / NASimNetInvMAct / NASimNetXAttMAct) need --llm_distill and use the goal their auxiliary teacher head predicts for each state.")
 	parser.add_argument('--llm_shaping_lambda_rate', type=float, default=8000.0, help="Exponential anneal rate (in global training steps) for the shaping weight lambda_t")
 
 	# LLM teacher-distillation (master plan Ch.15 Lgoal term; see llm_teacher/teacher_client.py
@@ -375,6 +452,18 @@ def get_args(problem_config):
 	parser.add_argument('--llm_distill_batch', type=int, default=16, help="Minibatch size sampled from the teacher dataset for each joint-training distillation step")
 	parser.add_argument('--llm_distill_no_balance', action='store_const', const=True, help="Disable inverse-frequency class weighting of the distillation loss. Balancing is ON by default: the teacher dataset is class-imbalanced (mostly GAIN_INITIAL_ACCESS/ESCALATE_PRIVILEGE), and a plain NLL toward the argmax label peaks subgoal_head on the majority class during the Stage-1 warm-start, a direct driver of manager-goal collapse. Weights are normalized to a sample-weighted mean of 1 so lambda_goal's tuned scale is preserved.")
 	parser.add_argument('--llm_distill_label_smooth', type=float, default=0.05, help="Uniform label-smoothing epsilon spread over the 8-goal ontology in the distillation loss. Keeps the warm-start from driving subgoal_head to a hard one-hot peak (another collapse driver). Set 0 to disable.")
+	parser.add_argument('--stop_consistent_v_target', action='store_true', help="Flat baselines only (NASimNetGNN_MAct / NASimNetInvMAct / NASimNetXAttMAct, which stop when value <= 0): build the value target by cutting the future where the net's own target value says it would stop, instead of clamping each sampled segment return at 0. The clamp assumes a stop right after any unlucky stretch, so states whose value hovers just above 0 never pay for the steps the agent really keeps taking there, and the agent stops late. Training-only; evaluation and the stop rule itself are unchanged. Default off (original behavior).")
+	parser.add_argument('--terminate_explore_eps', type=float, default=0.0, help="Training-only exploration of the stop decision for the flat baselines (NASimNetGNN_MAct / NASimNetInvMAct / NASimNetXAttMAct), whose rule is 'stop when value <= 0' and whose value is trained only on continue steps -- so once value <= 0 everywhere they stop at step 1 forever. With this probability, sampled per environment at each episode start, a training episode may not stop, so continue returns keep reaching the value function. Never applied in evaluation or PPO replay. 0 = off (default; other nets ignore it).")
+	parser.add_argument('--dhrl_goal_success', action='store_true', help="NASimNetDHRL only: observable goal success (llm_teacher/goal_success.py). A subgoal also ends when its success condition is met (besides the horizon / switch head), and RECOVER_OR_REPLAN may only be chosen after goal_horizon steps without progress. Changes acting, so pass it at evaluation too.")
+	parser.add_argument('--dhrl_worker_goal_reward', type=float, default=0.0, help="NASimNetDHRL only, requires --dhrl_goal_success: separate learning signals. The worker's node-action choice is trained on env reward + this weight x [its active goal succeeded] with its own value head; the manager's subgoal choice and the stop decision stay on env reward only. 0 = off (one joint signal, as before).")
+	parser.add_argument('--dhrl_worker_goal_credit', type=float, default=0.0, help="NASimNetDHRL only: weight in [0,1] for novel-goal actor credit gated by positive environmental advantage. Adds NO reward or future bonus. Restricted to worker action layers with preserved stop/manager gradients. Requires goal success and both replay fixes; incompatible with legacy worker goal reward and shared shaping.")
+	parser.add_argument('--flat_replay_recorded_stop', action='store_true', help="Flat GNN/Invariant/Attention only: preserve recorded stop/continue decisions in PPO replay, including forced-continuation exploration. No change to inference or architecture.")
+	parser.add_argument('--flat_td_guard', action='store_true', help="Flat TD only: bound teacher-step changes to the latest rollout's full action distributions and values, preserve V<=0 decisions, backtrack or train the goal head alone. Requires distillation and recorded-stop replay; no shared shaping.")
+	parser.add_argument('--flat_td_max_kl', type=float, default=.01)
+	parser.add_argument('--flat_td_max_value_drift', type=float, default=.02)
+	parser.add_argument('--flat_td_backtracks', type=int, default=3)
+	parser.add_argument('--dhrl_replay_true_switch', action='store_true', help="NASimNetDHRL only: PPO replay re-scores the rollout's actual hold/switch decision of the manager. Without it (original code) replay marks every step as a goal switch, scoring held-goal steps as switch_p * p(goal) instead of 1 - switch_p. Training-only; evaluation is unaffected.")
+	parser.add_argument('--dhrl_replay_recorded_stop', action='store_true', help="NASimNetDHRL only, requires --dhrl_replay_true_switch: the rollout records whether stopping was possible (age >= 25%% of the step limit and V <= 0) and PPO replay re-scores the recorded stop decision under that recorded gate, instead of re-gating with the current critic (which turns recorded STOPs into CONTINUEs once V crosses 0). A CONTINUE taken while stopping was impossible is scored as probability 1. Training-only.")
 	parser.add_argument('--llm_distill_rewarm_scale', type=float, default=0.5, help="Phase 2 curriculum-aligned re-warm: when the curriculum changes stage (e.g. IDS turns on), restart the lambda_goal decay from lambda_start*THIS scale instead of letting the global-step anneal leave it at ~0. Revives the teacher's guidance (notably REDUCE_DETECTION) exactly when the environment shifts under the agent. 0 disables (pure global-step decay, pre-Phase-2 behavior); requires a curriculum with stage transitions and only pairs meaningfully with a dataset labeled over IDS-on states (label_states.py --hardest_stage).")
 
 	# delegate argparse to problem config
@@ -426,12 +515,23 @@ if __name__ == '__main__':
 	# subgoal; NASimNetMLP: a single tensor, not a tuple at all) and would
 	# fail deep inside reward_shaping.py with a confusing IndexError rather
 	# than a clear message -- so fail fast, here, before any training starts.
+	# The flat DYNAS baselines (GNN / Invariant / Attention) have no subgoal of
+	# their own; with --llm_distill their auxiliary teacher head predicts one
+	# per state, and that prediction selects the shaping potential instead.
+	FLAT_NETS = ('NASimNetGNN_MAct', 'NASimNetInvMAct', 'NASimNetXAttMAct')
 	if args.llm_shaping and args.net_class != 'NASimNetDHRL':
-		raise SystemExit(
-			f"--llm_shaping requires -net_class NASimNetDHRL (got '{args.net_class}'). "
-			f"Other architectures' raw_actions have no active-subgoal field for the "
-			f"potential-based shaping in llm_teacher/reward_shaping.py to read."
-		)
+		if args.net_class not in FLAT_NETS:
+			raise SystemExit(
+				f"--llm_shaping requires -net_class NASimNetDHRL or a flat baseline {FLAT_NETS} (got '{args.net_class}'). "
+				f"Other architectures have neither an active subgoal nor a teacher-goal head for the "
+				f"potential-based shaping in llm_teacher/reward_shaping.py to read."
+			)
+		if not args.llm_distill:
+			raise SystemExit(
+				f"--llm_shaping with -net_class {args.net_class} also requires --llm_distill: the flat "
+				f"baselines take the shaping goal from the auxiliary teacher-goal head, which only "
+				f"exists (and is only trained) with --llm_distill."
+			)
 
 	# --llm_distill reads subgoal_logits via only_subgoal_logits=True, which only
 	# NASimNetDHRL.forward() implements -- and it needs a dataset built ahead of
@@ -441,10 +541,13 @@ if __name__ == '__main__':
 	if not os.path.isabs(llm_distill_dataset_dir):
 		llm_distill_dataset_dir = os.path.join(os.path.dirname(__file__), llm_distill_dataset_dir)
 	if args.llm_distill:
-		if args.net_class != 'NASimNetDHRL':
+		# The flat DYNAS baselines (GNN, Invariant, Attention) support it through
+		# an auxiliary teacher-goal head on their pooled graph-level features
+		# (config.aux_goal_head, set below); that head never selects actions.
+		if args.net_class not in ('NASimNetDHRL', 'NASimNetGNN_MAct', 'NASimNetInvMAct', 'NASimNetXAttMAct'):
 			raise SystemExit(
-				f"--llm_distill requires -net_class NASimNetDHRL (got '{args.net_class}'). "
-				f"Only NASimNetDHRL exposes subgoal_logits via only_subgoal_logits=True."
+				f"--llm_distill requires -net_class NASimNetDHRL, NASimNetGNN_MAct, NASimNetInvMAct or NASimNetXAttMAct (got '{args.net_class}'). "
+				f"Only these expose subgoal_logits via only_subgoal_logits=True."
 			)
 		if not os.path.exists(os.path.join(llm_distill_dataset_dir, 'dataset.jsonl')):
 			raise SystemExit(
@@ -455,10 +558,58 @@ if __name__ == '__main__':
 
 	config.init(args)
 	problem_config.update_config(config, args) # update config with problem specific settings
+	# Non-hierarchical nets have no goal slots; with --llm_distill they get an
+	# auxiliary teacher-goal head instead (see nasim_net_gnn_mact.py).
+	if args.td_decision_v6:
+		if not args.observation_context or args.llm_shaping or args.dhrl_worker_goal_reward or args.dhrl_worker_goal_credit or args.llm_distill_shuffle_labels:
+			raise SystemExit('v6 requires shared context, no shaping/worker bonuses, and no legacy label shuffling')
+		if args.llm_distill and not args.llm_distill_no_balance:
+			raise SystemExit('v6 requires --llm_distill_no_balance to avoid amplifying rare task examples')
+	config.aux_goal_head = bool(args.llm_distill) and args.net_class != 'NASimNetDHRL'
+	if (args.flat_replay_recorded_stop or args.flat_td_guard) and args.net_class not in FLAT_NETS:
+		raise SystemExit("Flat replay/teacher guards apply only to GNN, Invariant and Attention")
+	config.flat_replay_recorded_stop = bool(args.flat_replay_recorded_stop)
+	if args.flat_td_guard:
+		if not args.llm_distill or not args.flat_replay_recorded_stop or args.llm_shaping:
+			raise SystemExit("--flat_td_guard requires --llm_distill and --flat_replay_recorded_stop, without --llm_shaping")
+		if not (np.isfinite(args.flat_td_max_kl) and np.isfinite(args.flat_td_max_value_drift)
+			and args.flat_td_max_kl >= 0 and args.flat_td_max_value_drift >= 0 and 0 <= args.flat_td_backtracks <= 10):
+			raise SystemExit("Flat teacher guard bounds must be finite/nonnegative and backtracks in [0,10]")
+	if args.stop_consistent_v_target and args.net_class not in ('NASimNetGNN_MAct', 'NASimNetInvMAct', 'NASimNetXAttMAct'):
+		raise SystemExit(f"--stop_consistent_v_target applies only to NASimNetGNN_MAct, NASimNetInvMAct and NASimNetXAttMAct (got '{args.net_class}').")
+	config.stop_consistent_v_target = bool(args.stop_consistent_v_target)
+	if (args.dhrl_goal_success or args.dhrl_worker_goal_reward or args.dhrl_worker_goal_credit) and args.net_class != 'NASimNetDHRL':
+		raise SystemExit(f"--dhrl_goal_success / --dhrl_worker_goal_reward apply only to NASimNetDHRL (got '{args.net_class}').")
+	if not np.isfinite(args.dhrl_worker_goal_reward) or args.dhrl_worker_goal_reward < 0:
+		raise SystemExit("--dhrl_worker_goal_reward must be finite and >= 0")
+	if not 0 <= args.dhrl_worker_goal_credit <= 1:
+		raise SystemExit("--dhrl_worker_goal_credit must be finite and in [0,1]")
+	if args.dhrl_worker_goal_credit > 0:
+		if not (args.dhrl_goal_success and args.dhrl_replay_true_switch and args.dhrl_replay_recorded_stop):
+			raise SystemExit("--dhrl_worker_goal_credit requires --dhrl_goal_success and both DHRL replay fixes")
+		if args.dhrl_worker_goal_reward > 0 or args.llm_shaping:
+			raise SystemExit("Goal credit cannot be combined with legacy worker goal reward or shared shaping")
+		config.dhrl_worker_goal_credit = args.dhrl_worker_goal_credit
+	if args.dhrl_worker_goal_reward > 0 and not args.dhrl_goal_success:
+		raise SystemExit("--dhrl_worker_goal_reward requires --dhrl_goal_success (the reward is the goal's success condition).")
+	if args.dhrl_worker_goal_reward > 0 and args.llm_shaping:
+		raise SystemExit("--dhrl_worker_goal_reward keeps the manager on env reward only; --llm_shaping would add a shared "
+		                 "shaping term to that reward, so the two cannot be combined.")
+	if args.dhrl_replay_recorded_stop:
+		if not args.dhrl_replay_true_switch:
+			raise SystemExit("--dhrl_replay_recorded_stop requires --dhrl_replay_true_switch (both replay fixes record extra decisions).")
+		config.dhrl_replay_recorded_stop = True
+	if args.dhrl_replay_true_switch:
+		if args.net_class != 'NASimNetDHRL':
+			raise SystemExit(f"--dhrl_replay_true_switch applies only to NASimNetDHRL (got '{args.net_class}').")
+		config.dhrl_replay_true_switch = True
+	if args.dhrl_goal_success or args.dhrl_worker_goal_reward:
+		config.dhrl_goal_success = bool(args.dhrl_goal_success)
+		config.dhrl_worker_goal_reward = float(args.dhrl_worker_goal_reward)
 
 	print(f"Config: {config}")
 
-	if config.seed:
+	if config.seed is not None:
 		init_seed(config.seed)
 
 	torch.set_num_threads(config.cpus)	
@@ -649,6 +800,7 @@ if __name__ == '__main__':
 					subgoal_logits = net(s_batch, only_subgoal_logits=True, reset_hidden=True)
 					loss_goal = goal_distillation_loss(
 						subgoal_logits, goal_idx_t, conf_t,
+						teacher_modifiers=(torch.tensor([r['modifiers'] for r in batch_records],device=config.device) if args.td_decision_v6 else None),
 						class_weights=distill_class_weights,
 						label_smoothing=distill_label_smoothing,
 					)
@@ -673,7 +825,7 @@ if __name__ == '__main__':
 	# actually reproduce the same per-env scenario sequence across runs, instead
 	# of every worker silently reseeding itself from fresh OS entropy.
 	env = SubprocVecEnv([
-		lambda i=i: gym.make(problem.get_gym_name(), seed=(config.seed + i) if config.seed else None)
+		lambda i=i: gym.make(problem.get_gym_name(), seed=(config.seed + i) if config.seed is not None else None)
 		for i in range(config.batch)
 	], in_series=(config.batch // config.cpus), context='fork')
 
@@ -716,11 +868,15 @@ if __name__ == '__main__':
 	shaping_log = []
 	env_r_log = []
 	goal_hist_log = np.zeros(len(GOAL_NAMES), dtype=np.int64)
+	shaping_goal_hist_log = np.zeros(len(GOAL_NAMES), dtype=np.int64)	# flat nets: teacher-head goals used for shaping
+	goal_success_log = []	# --dhrl_worker_goal_reward: fraction of steps whose active goal succeeded
+	goal_credit_log = []	# novel successes with positive environmental advantage, last PPO pass
+	flat_guard_log = []
 	llm_distill_loss_log = []
 	manager_entropy_log = []
 
 	if args.llm_shaping:
-		print(f"[llm_shaping] ENABLED (condition C2) -- lambda anneal rate = {args.llm_shaping_lambda_rate} steps. Requires -net_class NASimNetDHRL.")
+		print(f"[llm_shaping] ENABLED (condition C2) -- lambda anneal rate = {args.llm_shaping_lambda_rate} steps. Shaping goal: " + ("manager subgoal" if args.net_class == 'NASimNetDHRL' else "teacher-head prediction") + ".")
 
 	if args.llm_distill:
 		print(f"[llm_distill] ENABLED -- subgoal_head distilled against {len(llm_distill_records)} teacher records "
@@ -775,6 +931,13 @@ if __name__ == '__main__':
 			print("[llm_distill] Phase 2 re-warm requested but no curriculum stage transitions "
 			      "were found -- lambda_goal falls back to the plain global-step decay.")
 
+	# Per-environment "may not stop this episode" marks (see --terminate_explore_eps);
+	# resampled for an environment whenever its episode ends.
+	no_term_mask = None
+	if args.terminate_explore_eps > 0:
+		no_term_mask = np.random.rand(config.batch) < args.terminate_explore_eps
+		print(f"[terminate_explore] ENABLED -- eps={args.terminate_explore_eps} of training episodes may not stop (rollouts only)")
+
 	for step in itertools.count(start=resume_step + 1):
 		trace = []
 
@@ -784,10 +947,19 @@ if __name__ == '__main__':
 		for step_trace in range(config.ppo_t):
 			s_orig = s
 			
+			net.no_terminate_mask = no_term_mask	# rollout forward only; cleared right after
 			a, v, pi, raw_a = net(s)
+			net.no_terminate_mask = None
 			a = np.array(a, dtype=object)
 			s, r, d, i = env.step(a)
+			s_true = [x['s_true'] for x in i]
+			d_true = [x['d_true'] for x in i]
+			if getattr(net, 'worker_goal_credit', 0.0) > 0:
+				raw_a = net.record_goal_credit(s_true, raw_a)
 			net.reset_state(d)
+			if no_term_mask is not None:
+				d_arr = np.asarray(d, dtype=bool)
+				no_term_mask[d_arr] = np.random.rand(int(d_arr.sum())) < args.terminate_explore_eps
 
 			# Per-epoch explainability brief data (raw_a[2] = selected_subgoals,
 			# only present on NASimNetDHRL's 3-tuple raw_actions -- see forward()).
@@ -797,8 +969,6 @@ if __name__ == '__main__':
 
 			a_cnt = [0 if a_action == -1 else 1 for (a_node, a_action) in a] # action_q - 0 = terminate / 1 = continue
 
-			s_true = [x['s_true'] for x in i]
-			d_true = [x['d_true'] for x in i] # note: currently d == d_true (dependency in v_target, q_target computations and reccurency in ppo
 
 			# Track episode completions for monitoring
 			episodes_done_this_step = sum(d_true)
@@ -809,7 +979,15 @@ if __name__ == '__main__':
 		# LLM-augmented reward shaping (condition C2, docs/llm_integration_plan.pdf Sec 4/5.4)
 		if args.llm_shaping:
 			lambda_t = anneal_lambda(step, rate=args.llm_shaping_lambda_rate)
-			shaping = compute_shaping_terms(trace, net, config.gamma, lambda_t, config.device)
+			shaping_goals = None
+			if args.net_class != 'NASimNetDHRL':
+				# Flat baselines: the shaping goal of each state is the goal the
+				# auxiliary teacher head predicts for it (it never selects actions).
+				with torch.no_grad():
+					shaping_goals = [net(t[0], only_subgoal_logits=True).argmax(dim=-1) for t in trace]
+				for g in shaping_goals:
+					shaping_goal_hist_log += np.bincount(g.cpu().numpy(), minlength=len(GOAL_NAMES))[:len(GOAL_NAMES)]
+			shaping = compute_shaping_terms(trace, net, config.gamma, lambda_t, config.device, goals=shaping_goals)
 			env_r_mean_abs = float(np.mean([np.mean(np.abs(np.asarray(t[3]))) for t in trace]))
 			shaping_mean_abs = float(np.mean([np.mean(np.abs(f)) for f in shaping]))
 			shaping_log.append(shaping_mean_abs)
@@ -821,6 +999,10 @@ if __name__ == '__main__':
 		target_net.clone_state(net)
 		loss, entropy, norm, pi_deviations = net.update(trace, target_net, hidden_s0)
 		target_net.copy_weights(net, rho=config.target_rho)
+		if getattr(net, 'last_goal_success_rate', None) is not None:	# --dhrl_worker_goal_reward
+			goal_success_log.append(net.last_goal_success_rate)
+		if getattr(net, 'last_goal_credit_rate', None) is not None:
+			goal_credit_log.append(net.last_goal_credit_rate)
 
 		# LLM-distillation Stage 2/3/4 (master plan Sec 15.9): a joint-training
 		# step at fixed-then-decaying lambda_goal, sampled each outer PPO step
@@ -842,18 +1024,25 @@ if __name__ == '__main__':
 				goal_idx_t = torch.tensor([r['goal_idx'] for r in batch_records], dtype=torch.long, device=config.device)
 				conf_t = torch.tensor([r['confidence'] for r in batch_records], dtype=torch.float32, device=config.device)
 
-				subgoal_logits = net(s_batch, only_subgoal_logits=True, reset_hidden=True)
-				loss_goal = lambda_goal_t * goal_distillation_loss(
-					subgoal_logits, goal_idx_t, conf_t,
-					class_weights=distill_class_weights,
-					label_smoothing=distill_label_smoothing,
-				)
-
-				net.opt.zero_grad()
-				loss_goal.backward()
-				torch.nn.utils.clip_grad_norm_(net.parameters(), config.opt_max_norm)
-				net.opt.step()
-				llm_distill_loss_log.append(loss_goal.item() / max(lambda_goal_t, 1e-6))
+				def teacher_objective():
+					logits = net(s_batch, only_subgoal_logits=True, reset_hidden=True)
+					return lambda_goal_t * goal_distillation_loss(logits, goal_idx_t, conf_t,
+						teacher_modifiers=(torch.tensor([r['modifiers'] for r in batch_records],device=config.device) if args.td_decision_v6 else None),
+						class_weights=distill_class_weights, label_smoothing=distill_label_smoothing)
+				if args.flat_td_guard:
+					guard = guarded_distill_step(net, teacher_objective, list(trace[-1][0]),
+						max_kl=args.flat_td_max_kl, max_value_drift=args.flat_td_max_value_drift,
+						backtracks=args.flat_td_backtracks, max_norm=config.opt_max_norm)
+					flat_guard_log.append(guard)
+					goal_loss_value = guard['loss']
+				else:
+					loss_goal = teacher_objective()
+					net.opt.zero_grad()
+					loss_goal.backward()
+					torch.nn.utils.clip_grad_norm_(net.parameters(), config.opt_max_norm, error_if_nonfinite=True)
+					net.opt.step()
+					goal_loss_value = loss_goal.item()
+				llm_distill_loss_log.append(goal_loss_value / max(lambda_goal_t, 1e-6))
 
 		# Anti-collapse (Phase 1): dedicated entropy bonus on the DHRL manager's
 		# categorical subgoal distribution, applied as a SEPARATE gradient step
@@ -871,6 +1060,8 @@ if __name__ == '__main__':
 			tau_ent = np.random.randint(len(trace))
 			s_ent = trace[tau_ent][0]
 			subgoal_logits_ent = net(s_ent, only_subgoal_logits=True, reset_hidden=True)
+			if args.td_decision_v6:
+				subgoal_logits_ent=subgoal_logits_ent[:,:6]
 			logp_ent = torch.log_softmax(subgoal_logits_ent, dim=-1)
 			p_ent = logp_ent.exp()
 			manager_entropy = -(p_ent * logp_ent).sum(dim=-1).mean()
@@ -920,6 +1111,9 @@ if __name__ == '__main__':
 		
 			log = {
 				'env_steps': tot_env_steps,
+				# true environment transitions: each update collects ppo_t steps in every env;
+				# the legacy env_steps counts updates x batch (ppo_t times smaller)
+				'env_transitions': tot_env_steps * config.ppo_t,
 				'episodes_completed': total_episodes_completed,  # Track curriculum progress
 				# 'el_env_steps': tot_el_env_steps,
 				'rate': tqdm_main.format_dict['rate'],
@@ -1052,6 +1246,7 @@ if __name__ == '__main__':
 				'timestamp': time.time(),
 				'train_step': int(step),
 				'env_steps_total': int(tot_env_steps),
+				'env_transitions_total': int(tot_env_steps * config.ppo_t),
 				'resume_start_step': int(resume_step),
 				'best_value': float(best_val),
 				'loss': float(_to_serializable(log['loss'])),
@@ -1070,13 +1265,34 @@ if __name__ == '__main__':
 				log_json['llm_shaping_mean_abs'] = float(log['llm_shaping_mean_abs'])
 				log_json['llm_shaping_env_r_mean_abs'] = float(log['llm_shaping_env_r_mean_abs'])
 				log_json['llm_shaping_lambda'] = float(log['llm_shaping_lambda'])
+			if goal_success_log:
+				log_json['worker_goal_success_rate'] = float(np.mean(goal_success_log))
+				print(f"[goal_success] fraction of steps whose active goal succeeded this epoch: {log_json['worker_goal_success_rate']:.3f}")
+				goal_success_log = []
+			if goal_credit_log:
+				log_json['worker_goal_credit_rate'] = float(np.mean(goal_credit_log))
+				print(f"[goal_credit] novel progress with positive env advantage: {log_json['worker_goal_credit_rate']:.3f}")
+				goal_credit_log = []
+			if flat_guard_log:
+				log_json['flat_td_encoder_accept_rate'] = float(np.mean([not g['head_only'] for g in flat_guard_log]))
+				log_json['flat_td_policy_kl_max'] = max(g['policy_kl'] for g in flat_guard_log)
+				log_json['flat_td_value_drift_max'] = max(g['value_drift'] for g in flat_guard_log)
+				log_json['flat_td_update_scale'] = float(np.mean([g['scale'] for g in flat_guard_log]))
+				log_json['flat_td_rejected_candidates'] = sum(g['rejected'] for g in flat_guard_log)
+				flat_guard_log = []
+			if int(shaping_goal_hist_log.sum()) > 0:
+				log_json['shaping_goal_hist'] = {name: int(c) for name, c in zip(GOAL_NAMES, shaping_goal_hist_log.tolist())}
+				sg_tot = shaping_goal_hist_log.sum()
+				print("[llm_shaping] teacher-head goals used for shaping this epoch: " + ", ".join(
+					f"{name} {100.0 * c / sg_tot:.1f}%" for name, c in zip(GOAL_NAMES, shaping_goal_hist_log.tolist()) if c > 0))
+				shaping_goal_hist_log = np.zeros(len(GOAL_NAMES), dtype=np.int64)
 			if args.llm_distill:
 				log_json['llm_distill_lambda'] = float(distill_lambda_cur)
 				if distill_loss_cur is not None:
 					log_json['llm_distill_loss'] = float(distill_loss_cur)
 			if args.net_class == 'NASimNetDHRL' and int(goal_hist_snapshot.sum()) > 0:
 				log_json['goal_hist'] = {name: int(c) for name, c in zip(GOAL_NAMES, goal_hist_snapshot.tolist())}
-				log_json['goal_hist_labeled'] = bool(args.llm_distill)
+				log_json['goal_hist_labeled'] = bool(args.llm_distill or args.dhrl_goal_success)
 				# Anti-collapse detector, persisted so a collapse is auditable
 				# offline from the JSONL alone (not just live in wandb).
 				if goal_hist_entropy is not None:

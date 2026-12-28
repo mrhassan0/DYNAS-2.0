@@ -1,0 +1,17 @@
+{
+  "arm": {
+    "id": "attention-td-s1",
+    "model": "attention",
+    "mode": "td",
+    "seed": 1
+  },
+  "scenario": "corp_100hosts_dynamic_varA",
+  "checkpoint_sha256": "a4424cfb8747c96aa5f93d0cc6fb6533ec14dfd78717e23ed3aa16be98a9bf1a",
+  "episode_seeds": [
+    900000,
+    900001
+  ],
+  "episodes": 2,
+  "teacher_at_inference": false,
+  "training_mode": false
+}

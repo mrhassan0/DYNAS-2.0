@@ -1,0 +1,15 @@
+[Unit]
+Description=Resume the versioned four-model TD comparison after reboot
+
+[Service]
+Type=simple
+WorkingDirectory=/home/user1/Desktop/DYNAS
+ExecStart=/home/user1/Desktop/DYNAS/venv/bin/python -u /home/user1/Desktop/DYNAS/training-service/td-runs/full-v2/source/tools/td_suite.py run /home/user1/Desktop/DYNAS/training-service/td-runs/full-v2 --wait
+Restart=no
+KillMode=control-group
+TimeoutStopSec=45
+StandardOutput=append:/home/user1/Desktop/DYNAS/training-service/td-runs/full-v2/runner.log
+StandardError=append:/home/user1/Desktop/DYNAS/training-service/td-runs/full-v2/runner.log
+
+[Install]
+WantedBy=default.target

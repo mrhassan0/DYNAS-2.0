@@ -9,3 +9,23 @@ scenarios/*.vagrant
 .kiro/*
 .venv/
 venv/
+
+# Local test caches
+.pytest_cache/
+
+# Generated training runtime artifacts
+training-service/**/*.log
+training-service/**/*.pt
+training-service/**/*.sqlite3*
+training-service/**/source/
+training-service/**/wandb/
+training-service/**/mpl/
+training-service/**/*.lock
+training-service/state.json
+training-service/STOPPED
+
+# LaTeX build intermediates
+paper_cap/**/*.aux
+paper_cap/**/*.log
+paper_cap/**/*.out
+paper_cap/**/*.blg

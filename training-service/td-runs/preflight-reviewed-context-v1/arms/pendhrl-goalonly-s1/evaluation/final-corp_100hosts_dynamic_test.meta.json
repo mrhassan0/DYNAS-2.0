@@ -1,0 +1,17 @@
+{
+  "arm": {
+    "id": "pendhrl-goalonly-s1",
+    "model": "pendhrl",
+    "mode": "goalonly",
+    "seed": 1
+  },
+  "scenario": "corp_100hosts_dynamic_test",
+  "checkpoint_sha256": "b8e773690865d51243ad95dc11990fa349ce72a8356e3e8fc4b3e6f78bf9cb36",
+  "episode_seeds": [
+    900000,
+    900001
+  ],
+  "episodes": 2,
+  "teacher_at_inference": false,
+  "training_mode": false
+}

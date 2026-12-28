@@ -1,0 +1,2 @@
+{"episode_seed": 900000, "done": true, "episode_return": 0.0, "episode_length": 1, "captured_hosts": 0, "reward_per_step": 0.0, "goal_occupancy": null, "goal_successes": null}
+{"episode_seed": 900001, "done": true, "episode_return": 0.0, "episode_length": 1, "captured_hosts": 0, "reward_per_step": 0.0, "goal_occupancy": null, "goal_successes": null}

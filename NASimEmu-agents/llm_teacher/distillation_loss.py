@@ -33,6 +33,7 @@ def goal_distillation_loss(
     w_min=0.05,
     class_weights=None,
     label_smoothing=0.0,
+    teacher_modifiers=None,
 ):
     """
     subgoal_logits: [N, num_subgoals] raw logits, e.g. from
@@ -49,6 +50,20 @@ def goal_distillation_loss(
         uniformly, so the head is never pushed to a degenerate one-hot peak.
         0.0 -> exact NLL (original behavior).
     """
+    if teacher_modifiers is not None:
+        if subgoal_logits.shape[-1]!=8 or (teacher_goal_idx>=6).any():
+            raise ValueError('v6 requires six task targets and two independent annotation logits')
+        task=goal_distillation_loss(subgoal_logits[:,:6],teacher_goal_idx,teacher_confidence,w_min,
+            None if class_weights is None else class_weights[:6],label_smoothing)
+        modifiers=teacher_modifiers.to(device=subgoal_logits.device,dtype=subgoal_logits.dtype)
+        mask=torch.ones_like(subgoal_logits[:,6:])
+        if modifiers.shape==(subgoal_logits.shape[0],4):
+            modifiers,mask=modifiers[:,:2],modifiers[:,2:]
+        if modifiers.shape!=subgoal_logits[:,6:].shape or not ((modifiers==0)|(modifiers==1)).all():
+            raise ValueError('Invalid boolean teacher annotation targets')
+        if not ((mask==0)|(mask==1)).all():raise ValueError('Invalid annotation supervision mask')
+        # Primary confidence is not a confidence score for the two annotations.
+        return task+0.25*(F.binary_cross_entropy_with_logits(subgoal_logits[:,6:],modifiers,reduction='none')*mask).sum()/mask.sum().clamp_min(1)
     num_subgoals = subgoal_logits.size(-1)
     w = teacher_confidence.clamp(min=w_min, max=1.0)
     if class_weights is not None:

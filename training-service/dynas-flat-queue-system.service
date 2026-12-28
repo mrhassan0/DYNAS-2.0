@@ -1,0 +1,25 @@
+[Unit]
+Description=DYNAS training queue (GNN, Invariant, Attention + qwen3.8 teacher), independent of logins
+After=local-fs.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=user1
+Group=user1
+Environment=HOME=/home/user1
+WorkingDirectory=/home/user1/Desktop/DYNAS
+ExecStart=/usr/bin/python3 /home/user1/Desktop/DYNAS/training-service/queue.py
+# Restart after ANY stop except a clean finish (exit 0 = all three models done, or another
+# queue copy already holds the lock). A kill/crash/logout cannot end it; only
+# `sudo systemctl stop dynas-flat-queue` (root) stops it on purpose.
+Restart=always
+RestartPreventExitStatus=0
+RestartSec=30
+KillMode=control-group
+TimeoutStopSec=60
+StandardOutput=append:/home/user1/dynas_td_flat_queue.log
+StandardError=append:/home/user1/dynas_td_flat_queue.log
+
+[Install]
+WantedBy=multi-user.target

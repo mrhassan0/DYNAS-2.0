@@ -1,0 +1,17 @@
+{
+  "arm": {
+    "id": "attention-baseline-s1",
+    "model": "attention",
+    "mode": "baseline",
+    "seed": 1
+  },
+  "scenario": "corp_100hosts_dynamic_test",
+  "checkpoint_sha256": "db8300e1aaeb1944c3f7227a72d32dbedb7344421d5c95aa3457722014fc865a",
+  "episode_seeds": [
+    900000,
+    900001
+  ],
+  "episodes": 2,
+  "teacher_at_inference": false,
+  "training_mode": false
+}

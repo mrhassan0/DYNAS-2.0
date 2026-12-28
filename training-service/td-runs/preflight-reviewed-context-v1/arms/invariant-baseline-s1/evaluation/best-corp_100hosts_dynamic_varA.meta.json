@@ -1,0 +1,17 @@
+{
+  "arm": {
+    "id": "invariant-baseline-s1",
+    "model": "invariant",
+    "mode": "baseline",
+    "seed": 1
+  },
+  "scenario": "corp_100hosts_dynamic_varA",
+  "checkpoint_sha256": "83bb7f74f0ae83503004bcabf2ec395adee45042b8e0bf86793f31c427659543",
+  "episode_seeds": [
+    900000,
+    900001
+  ],
+  "episodes": 2,
+  "teacher_at_inference": false,
+  "training_mode": false
+}

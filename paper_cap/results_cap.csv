@@ -1,0 +1,5 @@
+scenario,reward_per_step,episode_return,episode_length,captured_hosts,evaluation_episodes
+Dynamic,1.97,309.95,157.42,32.88,163
+Bridge,1.25,231.55,184.66,26.66,163
+VarA,0.42,151.01,357.88,20.06,163
+VarB,0.25,83.85,333.34,12.99,163

@@ -28,7 +28,12 @@ class NASimNetInvMAct(Net):
         self.inner = Sequential( Linear(2 * config.emb_dim, config.emb_dim), LeakyReLU() )
 
         self.action_select = Linear(2 * config.emb_dim, config.action_dim)  
-        self.value_function = Linear(config.emb_dim, 1) 
+        self.value_function = Linear(config.emb_dim, 1)
+
+        # Auxiliary teacher-goal head (only with --llm_distill); see aux_goal.py.
+        if getattr(config, 'aux_goal_head', False):
+            from llm_teacher.goal_ontology import GOAL_NAMES
+            self.goal_head = Linear(config.emb_dim, len(GOAL_NAMES))
 
         self.opt = torch.optim.AdamW(self.parameters(), lr=config.opt_lr, weight_decay=config.opt_l2)
         # self.opt = torch.optim.RAdam(self.parameters(), lr=config.opt_lr, weight_decay=config.opt_l2)
@@ -73,7 +78,13 @@ class NASimNetInvMAct(Net):
 
     #     return batch, node_index, action_mask
 
-    def forward(self, s_batch, only_v=False, complete=False, force_action=None):
+    def forward(self, s_batch, only_v=False, complete=False, force_action=None, only_subgoal_logits=False, reset_hidden=False, only_policy_stats=False):
+        # reset_hidden: interface parity with NASimNetDHRL; this net is not recurrent.
+        if only_subgoal_logits:
+            from .aux_goal import teacher_batch_to_matrix
+            s_batch = teacher_batch_to_matrix(s_batch, config.node_dim - 1)
+        from .aux_goal import flat_replay_action
+        force_action, forced_stop = flat_replay_action(force_action)
         data, data_lens, batch, batch_ind, node_index, pos_index = self.prepare_batch(s_batch)
         x = batch.x
 
@@ -85,6 +96,11 @@ class NASimNetInvMAct(Net):
         x_agg = torch.cat([scatter(x, batch_ind, dim=0, reduce='mean'), scatter(x, batch_ind, dim=0, reduce='max')], dim=1)
         x_agg = self.inner(x_agg)
 
+        if only_subgoal_logits:
+            if not hasattr(self, 'goal_head'):
+                raise RuntimeError("NASimNetInvMAct was built without goal_head (config.aux_goal_head is off)")
+            return self.goal_head(x_agg)
+
         # decode value
         value = self.value_function(x_agg)
 
@@ -94,6 +110,12 @@ class NASimNetInvMAct(Net):
         x_agg_expanded = x_agg[batch_ind]
         x = torch.cat([x, x_agg_expanded], dim=1)
         # x = self.embed_out(x)
+
+        if only_policy_stats:
+            logits = self.action_select(x)
+            group = torch.repeat_interleave(batch_ind, config.action_dim)
+            probs = torch_geometric.utils.softmax(logits.flatten(), group)
+            return value.flatten(), probs, group
 
         def sample_action(x):
             out_action = self.action_select(x)
@@ -139,14 +161,16 @@ class NASimNetInvMAct(Net):
         tot_prob = a_prob # * n_prob
         env_actions = a_id
 
-        if not self.force_continue:
-            terminate = (value.detach() <= 0.).view(-1, 1)
+        from .aux_goal import flat_termination
+        terminate = flat_termination(self, value, forced_stop)
+        if terminate.any():
             env_actions[terminate.flatten().cpu().numpy()] = -1
             tot_prob[terminate] = .5 # don't update probabilities when terminated (also, don't put 0. there, when it goes through torch.log, it throws nan errors)
 
         # targets = node_index[n_index.cpu()].reshape(-1, 2)
         actions = list(zip(targets, env_actions))
-        raw_actions = (action_selected.detach())
+        from .aux_goal import flat_raw_action
+        raw_actions = flat_raw_action(action_selected, terminate)
 
         # print(f"{(a_id == 0).sum() / len(batch.x):.3f}") 
 
@@ -165,7 +189,8 @@ class NASimNetInvMAct(Net):
         r = np.vstack(r)
         d = np.vstack(d)
 
-        a = torch.cat(a)
+        from .aux_goal import flat_cat_actions
+        a = flat_cat_actions(a)
 
         if target_net is None:
             target_net = self
@@ -177,7 +202,14 @@ class NASimNetInvMAct(Net):
         v_ = target_net(s_[-1], only_v=True)
         v_ = v_.detach().flatten()
 
-        v_target = compute_v_target(r, v_, d, config.gamma, config.ppo_t, config.batch, config.use_a_t)
+        if getattr(config, 'stop_consistent_v_target', False) and config.use_a_t:
+            # --stop_consistent_v_target: cut the future where this net's own
+            # stop rule (V <= 0) would end the episode (see net_utils).
+            with torch.no_grad():
+                v_next_all = target_net(np.concatenate(s_), only_v=True).flatten()
+            v_target = compute_v_target_stop_consistent(r, v_next_all, d, config.gamma, config.ppo_t, config.batch)
+        else:
+            v_target = compute_v_target(r, v_, d, config.gamma, config.ppo_t, config.batch, config.use_a_t)
 
         s = np.concatenate(s)
         v_target = v_target.flatten()
@@ -195,6 +227,11 @@ class NASimNetInvMAct(Net):
         self.opt.step()
 
         return norm        
+
+    # --llm_shaping: the potentials read the graph_v2 layout (see aux_goal.py)
+    def potential_inputs(self, s_batch):
+        from .aux_goal import matrix_potential_inputs
+        return matrix_potential_inputs(s_batch, self.device)
 
     # the net will be forced not to issue TerminalAction
     def set_force_continue(self, force):

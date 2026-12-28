@@ -1,0 +1,17 @@
+{
+  "arm": {
+    "id": "gnn-baseline-s1",
+    "model": "gnn",
+    "mode": "baseline",
+    "seed": 1
+  },
+  "scenario": "corp_100hosts_dynamic_test",
+  "checkpoint_sha256": "9cd0be8c7e3a7149a318af2c058c0ef682134c7c6ba12820faad1dfe652b5790",
+  "episode_seeds": [
+    900000,
+    900001
+  ],
+  "episodes": 2,
+  "teacher_at_inference": false,
+  "training_mode": false
+}

@@ -1,0 +1,34 @@
+\begin{table*}[t]
+\caption{Pen-DHRL base versus Pen-DHRL-TD cap, using the Pen-DHRL baseline from Table 1 of the supplied CAP report (DYNAS Table 8). IDS is off for both methods during training and evaluation. The cap run has no curriculum. Differences are descriptive single-checkpoint comparisons.}
+\label{tab:comparison1}
+\centering\small
+\begin{tabular}{llrrrr}
+\toprule
+Scenario & Metric & Pen-DHRL base & Pen-DHRL-TD cap & $\Delta$ (cap $-$ base) & $\Delta\%$\\
+\midrule
+Dynamic & Reward/step $\uparrow$ & 1.49 & 1.97 & $+0.48$ & $+32.2$\\
+ & Episode return $\uparrow$ & 200.17 & 309.95 & $+109.78$ & $+54.8$\\
+ & Episode length $\downarrow$ & 134.56 & 157.42 & $+22.86$ & $+17.0$\\
+ & Captured hosts $\uparrow$ & 27.80 & 32.88 & $+5.08$ & $+18.3$\\
+\addlinespace[2pt]
+Bridge & Reward/step $\uparrow$ & 1.15 & 1.25 & $+0.10$ & $+8.7$\\
+ & Episode return $\uparrow$ & 161.96 & 231.55 & $+69.59$ & $+43.0$\\
+ & Episode length $\downarrow$ & 141.20 & 184.66 & $+43.46$ & $+30.8$\\
+ & Captured hosts $\uparrow$ & 23.36 & 26.66 & $+3.30$ & $+14.1$\\
+\addlinespace[2pt]
+VarA & Reward/step $\uparrow$ & 0.14 & 0.42 & $+0.28$ & $+200.0$\\
+ & Episode return $\uparrow$ & 46.42 & 151.01 & $+104.59$ & $+225.3$\\
+ & Episode length $\downarrow$ & 323.19 & 357.88 & $+34.69$ & $+10.7$\\
+ & Captured hosts $\uparrow$ & 16.53 & 20.06 & $+3.53$ & $+21.4$\\
+\addlinespace[2pt]
+VarB & Reward/step $\uparrow$ & 0.11 & 0.25 & $+0.14$ & $+127.3$\\
+ & Episode return $\uparrow$ & 28.66 & 83.85 & $+55.19$ & $+192.6$\\
+ & Episode length $\downarrow$ & 266.58 & 333.34 & $+66.76$ & $+25.0$\\
+ & Captured hosts $\uparrow$ & 11.42 & 12.99 & $+1.57$ & $+13.7$\\
+\bottomrule
+\end{tabular}
+\par\smallskip
+\begin{minipage}{0.96\textwidth}\footnotesize
+Base: 100 reported episodes per scenario; cap: 163. $\Delta\%=100(\mathrm{cap}-\mathrm{base})/\mathrm{base}$. Positive $\Delta$ means numerically larger; for length, negative is shorter. No significance test is available.
+\end{minipage}
+\end{table*}

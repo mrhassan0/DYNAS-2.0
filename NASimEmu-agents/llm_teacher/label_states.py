@@ -267,7 +267,7 @@ def collect(args):
 
             addr, action_id = action
             action_name = env.action_list[action_id][0].__name__
-            success = bool(r > 0)
+            success = bool(np.asarray(info['s_raw'])[-1, 0])
             target_str = f"{int(addr[0])}.{int(addr[1])}"
             recent_actions.append({"action": action_name, "target": target_str, "success": success})
 
@@ -303,7 +303,7 @@ def collect(args):
 
             newly_alerted = {
                 h["addr"] for h in hosts
-                if h["ids_threshold"] > 0 and h["ids_level"] >= h["ids_threshold"]
+                if (h["ids_threshold"] or 0) > 0 and h["ids_level"] >= h["ids_threshold"]
             } - ids_alerted
             if newly_alerted:
                 ids_alerted |= newly_alerted

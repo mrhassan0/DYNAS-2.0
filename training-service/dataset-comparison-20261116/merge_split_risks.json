@@ -1,0 +1,22 @@
+{
+  "llm_teacher_qwen38_hist_capped": {
+    "older_train_vs_reviewed_validation_episodes": 122,
+    "older_validation_vs_reviewed_training_episodes": 121
+  },
+  "llm_teacher_qwen38_nohist_capped": {
+    "older_train_vs_reviewed_validation_episodes": 117,
+    "older_validation_vs_reviewed_training_episodes": 119
+  },
+  "llm_teacher_robust": {
+    "older_train_vs_reviewed_validation_episodes": 0,
+    "older_validation_vs_reviewed_training_episodes": 0
+  },
+  "llm_teacher_qwen38_hist": {
+    "older_train_vs_reviewed_validation_episodes": 130,
+    "older_validation_vs_reviewed_training_episodes": 132
+  },
+  "llm_teacher_qwen38_nohist": {
+    "older_train_vs_reviewed_validation_episodes": 136,
+    "older_validation_vs_reviewed_training_episodes": 120
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "instruction": "do all steps by you",
+  "scope": "Coverage review, dataset supplement, end-to-end preflight, nine matched training arms and final evaluation",
+  "date_dhaka": "2026-11-16",
+  "historical_queues_remain_stopped": true,
+  "preflight_passed": true,
+  "launch_requested_at": 1794804202.9961276
+}

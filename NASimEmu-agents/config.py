@@ -76,8 +76,10 @@ class Object:
 
 		self.max_epochs = args.max_epochs
 		self.log_rate = 1 * self.epoch
-		self.eval_problems = 100
-		self.eval_batch = 64
+		self.eval_problems = int(getattr(args,'eval_problems',100))
+		self.eval_batch = int(getattr(args,'eval_batch',64))
+		if self.eval_problems<1 or self.eval_batch<1 or self.eval_batch%self.cpus:
+			raise ValueError('Evaluation sizes must be positive and eval_batch divisible by cpus')
 
 		self.load_model = args.load_model
 		self.resume = getattr(args, 'resume', False)

@@ -74,7 +74,7 @@ class NASimEmuEnv(gym.Env):
                  curriculum_total_epochs=None,  # total run length, lets curriculum stages use start_frac/end_frac
                  # auto scenario generation (plumbing only; no behavior yet)
                  auto_mode='off', auto_template=None, auto_host_range=None, auto_subnet_count=None, auto_topology=None, auto_sensitive_policy=None, auto_seed_base=None, auto_sensitive_jitter=0.0,
-                 seed=None):
+                 seed=None, observation_context=False, td_decision_v6=False):
         # Each SubprocVecEnv worker process constructs its envs after fork, so
         # without an explicit seed we must reseed from fresh OS entropy here --
         # otherwise every forked process inherits identical `random`/`np.random`
@@ -102,6 +102,8 @@ class NASimEmuEnv(gym.Env):
         self.dr_cost_jitter = float(dr_cost_jitter or 0.0)
         self.dr_scan_cost_jitter = float(dr_scan_cost_jitter or 0.0)
         self.training_mode = training_mode  # For curriculum learning
+        self.observation_context = bool(observation_context)
+        self.td_decision_v6 = bool(td_decision_v6)
         self.curriculum_total_epochs = curriculum_total_epochs  # for fractional curriculum stage bounds
 
         self.scenario_name = scenario_name
@@ -646,12 +648,18 @@ class NASimEmuEnv(gym.Env):
 
         self.s_raw = s # before any augmentation / transformation (e.g., into graph)
 
+        if self.observation_context:
+            self.decision_context.advance(s, action, self.step_idx)
+
         i['s_raw'] = s
         i['a_raw'] = a
 
         # optionally, include the last performed action
         if self.augment_with_action:
             s = self._augment_with_action(s, action)
+
+        if self.observation_context:
+            s = self.decision_context.append_matrix(s)
 
         # optionally, convert the observation into a graph
         if self.observation_format in ['graph', 'graph_v1']:
@@ -696,12 +704,26 @@ class NASimEmuEnv(gym.Env):
 
         self.s_raw = s
 
+        if self.observation_context:
+            from .decision_context import DecisionContext
+            if self.random_init:
+                self.step_idx = np.random.randint(self.step_limit)
+                self.random_init = False
+            if self.td_decision_v6:
+                from llm_teacher.task_contract import RuntimeContext
+                self.decision_context = RuntimeContext(s,self.step_limit or 400,self.action_list,step=self.step_idx)
+            else:
+                self.decision_context = DecisionContext(s, self.step_limit or 400, step=self.step_idx)
+
         self.discovered_subnets = self._get_subnets(s)
         self.subnet_graph = set()
 
         # optionally, include the last performed action (zeros in reset())
         if self.augment_with_action:
             s = self._augment_with_action(s, None)
+
+        if self.observation_context:
+            s = self.decision_context.append_matrix(s)
 
 
         if self.observation_format in ['graph', 'graph_v1']:

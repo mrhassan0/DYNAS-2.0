@@ -1,0 +1,235 @@
+%%% -*-BibTeX-*-
+%%% Do NOT edit. File created by BibTeX with style
+%%% ACM-Reference-Format-Journals [18-Jan-2012].
+
+\begin{thebibliography}{13}
+
+%%% ====================================================================
+%%% NOTE TO THE USER: you can override these defaults by providing
+%%% customized versions of any of these macros before the \bibliography
+%%% command.  Each of them MUST provide its own final punctuation,
+%%% except for \shownote{} and \showURL{}.  The latter does
+%%% not use final punctuation, in order to avoid confusing it with
+%%% the Web address.
+%%%
+%%% To suppress output of a particular field, define its macro to expand
+%%% to an empty string, or better, \unskip, like this:
+%%%
+%%% \newcommand{\showURL}[1]{\unskip}   % LaTeX syntax
+%%%
+%%% \def \showURL #1{\unskip}           % plain TeX syntax
+%%%
+%%% ====================================================================
+
+\ifx \showCODEN    \undefined \def \showCODEN     #1{\unskip}     \fi
+\ifx \showISBNx    \undefined \def \showISBNx     #1{\unskip}     \fi
+\ifx \showISBNxiii \undefined \def \showISBNxiii  #1{\unskip}     \fi
+\ifx \showISSN     \undefined \def \showISSN      #1{\unskip}     \fi
+\ifx \showLCCN     \undefined \def \showLCCN      #1{\unskip}     \fi
+\ifx \shownote     \undefined \def \shownote      #1{#1}          \fi
+\ifx \showarticletitle \undefined \def \showarticletitle #1{#1}   \fi
+\ifx \showURL      \undefined \def \showURL       {\relax}        \fi
+% The following commands are used for tagged output and should be
+% invisible to TeX
+\providecommand\bibfield[2]{#2}
+\providecommand\bibinfo[2]{#2}
+\providecommand\natexlab[1]{#1}
+\providecommand\showeprint[2][]{arXiv:#2}
+\makeatletter
+\@ifundefined{NAT@parse@date}{}{\let\NAT@parse@date@orig\NAT@parse@date}
+\@ifundefined{NAT@parse@date}{}{\def\NAT@parse@date#1#2#3#4#5#6@@{\NAT@parse@date@orig#1#2#3#4#5#6@@\def\NAT@tempyear{0000}\def\NAT@tempexlab{{?}}\ifx\NAT@year\NAT@tempyear\ifx\NAT@exlab\NAT@tempexlab\def\NAT@date{[n.\,d.]}\else\edef\NAT@date{[n.\,d.]\NAT@exlab}\fi\fi}}
+\makeatother
+
+\bibitem[Czarnecki et~al\mbox{.}(2019)]%
+        {czarnecki}
+\bibfield{author}{\bibinfo{person}{Wojciech~M. Czarnecki},
+  \bibinfo{person}{Razvan Pascanu}, \bibinfo{person}{Simon Osindero},
+  \bibinfo{person}{Siddhant Jayakumar}, \bibinfo{person}{Grzegorz Swirszcz},
+  {and} \bibinfo{person}{Max Jaderberg}.} \bibinfo{year}{2019}\natexlab{}.
+\newblock \showarticletitle{Distilling Policy Distillation}. In
+  \bibinfo{booktitle}{\emph{Proceedings of the Twenty-Second International
+  Conference on Artificial Intelligence and Statistics}}
+  \emph{(\bibinfo{series}{Proceedings of Machine Learning Research},
+  Vol.~\bibinfo{volume}{89})}. \bibinfo{publisher}{PMLR},
+  \bibinfo{pages}{1331--1340}.
+\newblock
+\urldef\tempurl%
+\url{https://proceedings.mlr.press/v89/czarnecki19a.html}
+\showURL{%
+\tempurl}
+
+
+\bibitem[Deng et~al\mbox{.}(2024)]%
+        {pentestgpt}
+\bibfield{author}{\bibinfo{person}{Gelei Deng}, \bibinfo{person}{Yi Liu},
+  \bibinfo{person}{V{\'i}ctor Mayoral-Vilches}, \bibinfo{person}{Peng Liu},
+  \bibinfo{person}{Yuekang Li}, \bibinfo{person}{Yuan Xu},
+  \bibinfo{person}{Tianwei Zhang}, \bibinfo{person}{Yang Liu},
+  \bibinfo{person}{Martin Pinzger}, {and} \bibinfo{person}{Stefan Rass}.}
+  \bibinfo{year}{2024}\natexlab{}.
+\newblock \showarticletitle{{PentestGPT}: Evaluating and Harnessing Large
+  Language Models for Automated Penetration Testing}. In
+  \bibinfo{booktitle}{\emph{33rd USENIX Security Symposium (USENIX Security
+  24)}}. \bibinfo{publisher}{USENIX Association}, \bibinfo{pages}{847--864}.
+\newblock
+\urldef\tempurl%
+\url{https://www.usenix.org/conference/usenixsecurity24/presentation/deng}
+\showURL{%
+\tempurl}
+
+
+\bibitem[Du et~al\mbox{.}(2023)]%
+        {ellm}
+\bibfield{author}{\bibinfo{person}{Yuqing Du}, \bibinfo{person}{Olivia
+  Watkins}, \bibinfo{person}{Zihan Wang}, \bibinfo{person}{C{\'e}dric Colas},
+  \bibinfo{person}{Trevor Darrell}, \bibinfo{person}{Pieter Abbeel},
+  \bibinfo{person}{Abhishek Gupta}, {and} \bibinfo{person}{Jacob Andreas}.}
+  \bibinfo{year}{2023}\natexlab{}.
+\newblock \showarticletitle{Guiding Pretraining in Reinforcement Learning with
+  Large Language Models}. In \bibinfo{booktitle}{\emph{Proceedings of the 40th
+  International Conference on Machine Learning}}
+  \emph{(\bibinfo{series}{Proceedings of Machine Learning Research},
+  Vol.~\bibinfo{volume}{202})}. \bibinfo{publisher}{PMLR},
+  \bibinfo{pages}{8657--8677}.
+\newblock
+\urldef\tempurl%
+\url{https://proceedings.mlr.press/v202/du23f.html}
+\showURL{%
+\tempurl}
+
+
+\bibitem[Hassan et~al\mbox{.}(2026)]%
+        {dynas}
+\bibfield{author}{\bibinfo{person}{Md.~Rakibul Hassan},
+  \bibinfo{person}{Majedul Islam}, \bibinfo{person}{Md.~Ashraful Alam},
+  \bibinfo{person}{Muhammad~Iqbal Hossain}, {and} \bibinfo{person}{Swakkhar
+  Shatabda}.} \bibinfo{year}{2026}\natexlab{}.
+\newblock \bibinfo{title}{{DYNAS}: A Dynamic Network Penetration Testing
+  Framework Using Deep Hierarchical Reinforcement Learning}.
+\newblock
+\showeprint[arxiv]{2610.40214}
+\href{https://doi.org/10.48550/arXiv.2610.40214}{doi:\nolinkurl{10.48550/arXiv.2610.40214}}
+
+
+\bibitem[Hinton et~al\mbox{.}(2015)]%
+        {hinton}
+\bibfield{author}{\bibinfo{person}{Geoffrey Hinton}, \bibinfo{person}{Oriol
+  Vinyals}, {and} \bibinfo{person}{Jeff Dean}.}
+  \bibinfo{year}{2015}\natexlab{}.
+\newblock \bibinfo{title}{Distilling the Knowledge in a Neural Network}.
+\newblock
+\href{https://doi.org/10.48550/arXiv.1503.02531}{doi:\nolinkurl{10.48550/arXiv.1503.02531}}
+
+
+\bibitem[Janisch et~al\mbox{.}(2024)]%
+        {nasimemu}
+\bibfield{author}{\bibinfo{person}{Jarom{\'i}r Janisch},
+  \bibinfo{person}{Tom{\'a}{\v{s}} Pevn{\'y}}, {and} \bibinfo{person}{Viliam
+  Lis{\'y}}.} \bibinfo{year}{2024}\natexlab{}.
+\newblock \showarticletitle{{NASimEmu}: Network Attack Simulator \& Emulator
+  for Training Agents Generalizing to Novel Scenarios}. In
+  \bibinfo{booktitle}{\emph{Computer Security. ESORICS 2023 International
+  Workshops}}. \bibinfo{publisher}{Springer}, \bibinfo{pages}{589--608}.
+\newblock
+\href{https://doi.org/10.1007/978-3-031-54129-2_35}{doi:\nolinkurl{10.1007/978-3-031-54129-2_35}}
+
+
+\bibitem[Li et~al\mbox{.}(2023)]%
+        {expert}
+\bibfield{author}{\bibinfo{person}{Qianyu Li}, \bibinfo{person}{Min Zhang},
+  \bibinfo{person}{Yi Shen}, \bibinfo{person}{Ruipeng Wang},
+  \bibinfo{person}{Miao Hu}, \bibinfo{person}{Yang Li}, {and}
+  \bibinfo{person}{Hao Hao}.} \bibinfo{year}{2023}\natexlab{}.
+\newblock \showarticletitle{A Hierarchical Deep Reinforcement Learning Model
+  with Expert Prior Knowledge for Intelligent Penetration Testing}.
+\newblock \bibinfo{journal}{\emph{Computers \& Security}}
+  \bibinfo{volume}{132} (\bibinfo{year}{2023}), \bibinfo{pages}{103358}.
+\newblock
+\href{https://doi.org/10.1016/j.cose.2023.103358}{doi:\nolinkurl{10.1016/j.cose.2023.103358}}
+
+
+\bibitem[Nguyen et~al\mbox{.}(2025)]%
+        {pengym}
+\bibfield{author}{\bibinfo{person}{Huynh Phuong~Thanh Nguyen},
+  \bibinfo{person}{Kento Hasegawa}, \bibinfo{person}{Kazuhide Fukushima}, {and}
+  \bibinfo{person}{Razvan Beuran}.} \bibinfo{year}{2025}\natexlab{}.
+\newblock \showarticletitle{{PenGym}: Realistic Training Environment for
+  Reinforcement Learning Pentesting Agents}.
+\newblock \bibinfo{journal}{\emph{Computers \& Security}}
+  \bibinfo{volume}{148} (\bibinfo{year}{2025}), \bibinfo{pages}{104140}.
+\newblock
+\href{https://doi.org/10.1016/j.cose.2024.104140}{doi:\nolinkurl{10.1016/j.cose.2024.104140}}
+
+
+\bibitem[Ross et~al\mbox{.}(2011)]%
+        {dagger}
+\bibfield{author}{\bibinfo{person}{Stephane Ross}, \bibinfo{person}{Geoffrey
+  Gordon}, {and} \bibinfo{person}{Drew Bagnell}.}
+  \bibinfo{year}{2011}\natexlab{}.
+\newblock \showarticletitle{A Reduction of Imitation Learning and Structured
+  Prediction to No-Regret Online Learning}. In
+  \bibinfo{booktitle}{\emph{Proceedings of the Fourteenth International
+  Conference on Artificial Intelligence and Statistics}}
+  \emph{(\bibinfo{series}{Proceedings of Machine Learning Research},
+  Vol.~\bibinfo{volume}{15})}. \bibinfo{publisher}{PMLR},
+  \bibinfo{pages}{627--635}.
+\newblock
+\urldef\tempurl%
+\url{https://proceedings.mlr.press/v15/ross11a.html}
+\showURL{%
+\tempurl}
+
+
+\bibitem[Rusu et~al\mbox{.}(2015)]%
+        {rusu}
+\bibfield{author}{\bibinfo{person}{Andrei~A. Rusu},
+  \bibinfo{person}{Sergio~Gomez Colmenarejo}, \bibinfo{person}{Caglar
+  Gulcehre}, \bibinfo{person}{Guillaume Desjardins}, \bibinfo{person}{James
+  Kirkpatrick}, \bibinfo{person}{Razvan Pascanu}, \bibinfo{person}{Volodymyr
+  Mnih}, \bibinfo{person}{Koray Kavukcuoglu}, {and} \bibinfo{person}{Raia
+  Hadsell}.} \bibinfo{year}{2015}\natexlab{}.
+\newblock \bibinfo{title}{Policy Distillation}.
+\newblock
+\href{https://doi.org/10.48550/arXiv.1511.06295}{doi:\nolinkurl{10.48550/arXiv.1511.06295}}
+
+
+\bibitem[Schulman et~al\mbox{.}(2017)]%
+        {ppo}
+\bibfield{author}{\bibinfo{person}{John Schulman}, \bibinfo{person}{Filip
+  Wolski}, \bibinfo{person}{Prafulla Dhariwal}, \bibinfo{person}{Alec Radford},
+  {and} \bibinfo{person}{Oleg Klimov}.} \bibinfo{year}{2017}\natexlab{}.
+\newblock \bibinfo{title}{Proximal Policy Optimization Algorithms}.
+\newblock
+\href{https://doi.org/10.48550/arXiv.1707.06347}{doi:\nolinkurl{10.48550/arXiv.1707.06347}}
+
+
+\bibitem[Schwartz and Kurniawati(2019)]%
+        {schwartz}
+\bibfield{author}{\bibinfo{person}{Jonathon Schwartz} {and}
+  \bibinfo{person}{Hanna Kurniawati}.} \bibinfo{year}{2019}\natexlab{}.
+\newblock \bibinfo{title}{Autonomous Penetration Testing using Reinforcement
+  Learning}.
+\newblock
+\href{https://doi.org/10.48550/arXiv.1905.05965}{doi:\nolinkurl{10.48550/arXiv.1905.05965}}
+
+
+\bibitem[Vezhnevets et~al\mbox{.}(2017)]%
+        {feudal}
+\bibfield{author}{\bibinfo{person}{Alexander~Sasha Vezhnevets},
+  \bibinfo{person}{Simon Osindero}, \bibinfo{person}{Tom Schaul},
+  \bibinfo{person}{Nicolas Heess}, \bibinfo{person}{Max Jaderberg},
+  \bibinfo{person}{David Silver}, {and} \bibinfo{person}{Koray Kavukcuoglu}.}
+  \bibinfo{year}{2017}\natexlab{}.
+\newblock \showarticletitle{Feudal Networks for Hierarchical Reinforcement
+  Learning}. In \bibinfo{booktitle}{\emph{Proceedings of the 34th International
+  Conference on Machine Learning}} \emph{(\bibinfo{series}{Proceedings of
+  Machine Learning Research}, Vol.~\bibinfo{volume}{70})}.
+  \bibinfo{publisher}{PMLR}, \bibinfo{pages}{3540--3549}.
+\newblock
+\urldef\tempurl%
+\url{https://proceedings.mlr.press/v70/vezhnevets17a.html}
+\showURL{%
+\tempurl}
+
+
+\end{thebibliography}

@@ -1,0 +1,227 @@
+\documentclass[sigconf,nonacm,balance=false]{acmart}
+\settopmatter{printacmref=false}
+\setcopyright{none}
+\acmConference{}{}{}
+\acmDOI{}
+\acmISBN{}
+\usepackage{amsmath}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds}
+\newfloat{algorithm}{tbp}{loa}
+\floatname{algorithm}{Algorithm}
+\newenvironment{algorithmic}[1][]{\begin{enumerate}\small\setlength{\itemsep}{1pt}}{\end{enumerate}}
+\newcommand{\State}{\item}
+\newcommand{\For}[1]{\item \textbf{For} #1:}
+\newcommand{\EndFor}{}
+\newcommand{\If}[1]{\item \textbf{If} #1:}
+\newcommand{\EndIf}{}
+\usepackage{balance}
+\citestyle{acmnumeric}
+\newcommand{\method}{Pen-DHRL-TD}
+\title{Offline Semantic Goal Supervision for Hierarchical Network Penetration Testing}
+\subtitle{A Capped-Teacher Study on DYNAS}
+\author{Anonymous Author(s)}
+\renewcommand{\shortauthors}{Anonymous Author(s)}
+\begin{document}
+\raggedbottom
+\begin{abstract}
+Hierarchical reinforcement learning separates network attack planning from primitive action selection, but learned goal indices need not represent stable operational intentions. We study offline semantic supervision of the manager in the existing DYNAS hierarchical graph policy. Pen-DHRL-TD binds eight outputs to a fixed ontology, validates local language-model recommendations over partially observed states, and transfers discrete labels through confidence-weighted supervision. The teacher is absent during policy execution. We compare capped-teacher students with Pen-DHRL under two protocols: IDS disabled for both methods, and IDS enabled with curriculum training for both methods. In the IDS-off comparison, capped TD has higher reported return and capture across all four scenarios, accompanied by longer episodes. In the defended curriculum comparison, reward per step is 9.8--52.6% higher and episodes are 2.4--38.8% shorter, while return and capture differences are mixed. These aggregate comparisons support different coverage--interaction tradeoffs across training regimes, rather than a uniform advantage on every metric. We present the full collection, labeling, and training framework, distinguish its documented design from checkpoint-specific evidence, and identify the controls needed to assess semantic fidelity and training variability.
+\end{abstract}
+\keywords{autonomous penetration testing, hierarchical reinforcement learning, offline teacher supervision, semantic goals, graph neural networks}
+\maketitle
+
+\section{Introduction}
+An autonomous network assessment policy must decide both what to attempt next and how long to pursue an intermediate objective. Discovering another subnet, enumerating a foothold, and escalating privileges are different planning intentions, even when their primitive actions share the same target vocabulary. A hierarchical policy can represent this distinction through a manager that selects a goal and a worker that selects network actions. However, an unconstrained goal index is only a learned latent variable. Assigning it a name after training does not establish that its behavior realizes that name.
+
+This paper examines whether semantic recommendations can be attached to the manager through an explicit training interface. We build on DYNAS and its Pen-DHRL policy~\cite{dynas}, retaining their environment, graph observations, recurrent manager, goal bank, worker, and stopping mechanism. Our focus is the supervision added around that policy: a fixed ontology, observation-limited teacher inputs, validated offline records, and a scheduled auxiliary objective. We call the resulting implementation \method{}. The language model recommends a goal during dataset construction; the student subsequently interacts with the simulator using its own neural policy.
+
+Offline recommendations can be inspected and rejected before optimization, then reused without a language-model dependency during execution. Their main risk is limited coverage: a static dataset can overrepresent common goals and miss states induced by the trained student.
+
+We evaluate two capped-teacher runs using the supplied CAP comparison. Table~\ref{tab:comparison1} compares Pen-DHRL base and capped TD with IDS off for both methods during training and evaluation. Table~\ref{tab:comparison2} compares the base and a separate capped TD run with IDS on, curriculum training enabled for both, and IDS-on evaluation. All TD outcomes belong to capped-data runs; the uncapped summary run is excluded. This separation permits a regime-specific comparison without treating the same checkpoint as if it had been trained under two conditions.
+
+Our contributions are the validated semantic supervision interface, its scheduled confidence-weighted objective with recurrent-state isolation, and a two-regime comparison of capped students against Pen-DHRL. The simulator and hierarchical architecture remain inherited contributions.
+
+\section{Related Work and Scope}
+\paragraph{Learning-based penetration testing.}
+Schwartz and Kurniawati~\cite{schwartz} investigate model-free reinforcement learning for attack planning in a simulator, establishing a useful setting for studying sequential decisions under action costs. NASimEmu~\cite{nasimemu} extends this line with a simulation/emulation interface and policies intended to generalize across scenario instances. PenGym~\cite{pengym} studies realistic training infrastructure for reinforcement-learning assessment agents. These environments motivate evaluating planning policies on explicit, reproducible tasks. They do not by themselves validate the semantic interpretation of a manager's latent outputs.
+
+Hierarchical learning with expert prior knowledge is already established in penetration testing~\cite{expert}. Therefore, introducing hierarchy or prior knowledge is not our novelty claim. DYNAS~\cite{dynas} is the immediate implementation predecessor: it supplies the dynamic simulator and recurrent hierarchical agent used here. We do not reintroduce its defense dynamics as contributions, repeat its architecture comparison, or claim its baseline results as new experiments. The present question concerns offline supervision of the manager over an explicitly versioned semantic vocabulary.
+
+\paragraph{Hierarchy and policy transfer.}
+FeUdal Networks~\cite{feudal} separate a higher-level manager from a lower-level worker. This general decomposition informs the inherited architecture, but our teacher predicts discrete ontology entries rather than the continuous directional goals of that work. Knowledge distillation~\cite{hinton} and policy distillation~\cite{rusu,czarnecki} motivate transferring decisions from a teacher into a deployable student. Here the teacher supplies one class and a scalar confidence, so the implemented objective is weighted classification. It does not match a temperature-scaled distribution over goals, and no unobserved soft teacher probabilities are invented.
+
+The distinction between teacher-data states and student-induced states is central to imitation learning. DAgger~\cite{dagger} addresses sequential distribution shift through iterative data aggregation. Our reported run is supported by a static capped dataset; it is not evidence of a completed DAgger experiment or its guarantees. Event-driven collection and multiple behavior policies are mechanisms for broader coverage, not substitutes for measuring coverage under the final student.
+
+\paragraph{Language models for goals and assessment.}
+ELLM~\cite{ellm} uses language-model-suggested goals to guide exploration through intrinsic rewards. Our primary interface instead attaches labels to the manager's goal head. The repository also contains a separate potential-shaping path, discussed below, whose activation cannot be inferred from the CAP table. PentestGPT~\cite{pentestgpt} uses interacting language-model modules to support an assessment workflow. In contrast, the policy studied here does not require a language-model response at deployment. We make this architectural distinction without comparing performance across incompatible benchmarks.
+
+This positioning supports a bounded novelty claim: an auditable combination of observation-limited labeling, fixed manager semantics, scheduled classification supervision, and recurrent-state isolation in the DYNAS implementation. It does not support a claim to be the first hierarchical assessment agent, the first use of expert knowledge, or the first language-model-guided reinforcement learner.
+
+\section{Task and Semantic Supervision Interface}
+\subsection{Partially observed network assessment}
+We model the task as a finite-horizon partially observable decision process with hidden network state $s_t$, observation $o_t$, action $a_t$, reward $r_t$, transition kernel $P$, and observation kernel $O$. The agent acts on its accumulated observations and recurrent state, not on $s_t$ directly. Network actions include scans, exploitation, and privilege escalation. An explicit termination decision can end an episode before the interaction limit. Successful capture means obtaining root access on a distinct sensitive host according to the environment's capture accounting.
+
+The corporate scenario family defines twelve internal subnets with six to eight hosts per subnet, producing 72--96 hosts per sampled instance. The shared catalog includes operating systems, services, processes, exploitation actions, and privilege-escalation actions. Scenario variants change network and action parameters. Dynamic is the reference setting; Bridge changes scenario parameters; VarA changes success probabilities, costs, and sensitivity allocation; VarB additionally changes connectivity. These scenarios provide useful within-family variation. They do not constitute independently collected real enterprise networks.
+
+DYNAS exposes graph observations containing host and subnet nodes. The manager uses graph message passing and a recurrent global representation; the worker scores host--action pairs. Only the inherited simulator defines hidden host sensitivity and the reward consequences of an action. The teacher sees a separate summary constructed from the agent's observed host rows. The internal variable name \texttt{s\_true} in the dataset loader denotes the graph observation passed to the network at this interface; it should not be interpreted as permission to expose the simulator's complete hidden state.
+
+\subsection{Eight stable goal names}
+Let $\mathcal G=\{0,\ldots,7\}$ be the manager's output vocabulary. The ontology fixes the index order. Each slot still has a learned embedding. Fixing its name establishes a common contract among the prompt, dataset, loss, diagnostics, and checkpoint metadata; it does not hard-code a primitive action sequence.
+
+The fixed index order is discover subnet, enumerate host, gain initial access, escalate privilege, pivot, capture sensitive host, reduce detection, and recover or replan. These names specify intended roles; behavioral goal fidelity is not measured in the supplied results.
+
+The teacher's capture recommendation cannot rely on the hidden sensitivity label. It must use visible evidence, such as discovered services and current access. Likewise, a reduce-detection label is meaningful only relative to available detection observations. In an IDS-disabled evaluation, the presence of this goal in the vocabulary is not evidence that the student has learned effective stealth behavior.
+
+The ontology version is stored with checkpoints, and loading checks compatibility when that metadata is present. This prevents silently interpreting weights under a different index ordering. Semantic fidelity nevertheless remains an empirical property. A student can predict the teacher's goal names while its worker ignores the corresponding embedding, or it can select one goal almost everywhere. Named outputs provide an inspection interface; they are not a complete explanation of the action policy.
+
+\section{Framework: Collection, Labeling, and Training}
+Figure~\ref{fig:framework} reproduces the supplied full framework PDF. Its three columns connect a state pool, a validated capped dataset, and a trainable hierarchical student. Gray boxes identify components inherited from DYNAS; white boxes describe the added teacher pipeline. Solid arrows carry observations and records, while dashed arrows carry training gradients. Teacher calls occur only during offline labeling, outside the student's action-selection loop.
+
+\begin{figure*}[tp]
+\centering
+\includegraphics[width=\textwidth]{figures/framework_full.pdf}
+\caption{Full supplied Pen-DHRL-TD framework, reproduced as a vector PDF. Left: multi-policy state collection and sanitized summaries. Middle: local teacher labeling, validation, episode splitting, and per-goal caps. Right: supervised warm start, inherited DYNAS manager--worker PPO, optional potential shaping, and scheduled distillation. The figure documents the broader pipeline; its collection counts and model tag are diagram-reported metadata. Table~\ref{tab:comparison1} uses the IDS-off, no-curriculum capped run; Table~\ref{tab:comparison2} uses the separately confirmed IDS-on, curriculum-on capped run. The figure's optional branches are not a checkpoint-specific configuration record.}
+\Description{Full three-column framework supplied by the author. Collection produces observed state summaries, a local teacher assigns eight-way goals, validation and episode splitting produce capped data, and a manager-worker policy is trained with warm start, PPO and decaying goal supervision.}
+\label{fig:framework}
+\end{figure*}
+
+\subsection{Part 1: state-pool collection}
+The left column begins with Dynamic, VarA, and VarB scenario instances under baseline, medium, and full defense stages. Bridge and Test are reserved for evaluation in the illustrated design. Four collectors per stage combine untrained hierarchical policies, random actions, and a trained checkpoint to visit weak as well as successful behavior. The diagram reports twelve collectors, seeds 900--911, and 45,000 collected states from 285,496 environment steps. These are supplied pipeline counts, not statistics reconstructed from released trajectories.
+
+Event triggers include episode start, a newly discovered subnet, first compromise, privilege gain, an IDS alert, and repeated failure on one target. Routine triggers include high manager entropy and a periodic fallback. The diagram spaces routine records by at least five steps to limit repetition. These mechanisms seek informative coverage; they do not guarantee a balanced distribution of intentions or coverage of states induced by the final student.
+
+Each selected graph is paired with a sanitized summary of discovered hosts, observed access, operating-system indicators, services, processes, detection features, episode progress, and up to sixteen recent actions. Hidden sensitivity values, undiscovered hosts, and simulator firewall rules are excluded. The variable named \texttt{s\_true} in the reader is the stored graph observation at this interface, not unrestricted hidden simulator state. The teacher consequently recommends goals under partial observation, where stale or noisy evidence can still cause strategic mistakes.
+
+\subsection{Part 2: validated labeling and capped data}
+The middle column names the local teacher as \texttt{qwen3.8:27b}, served through Ollama at temperature zero. The report itself abbreviates the dataset name as \texttt{qwen3.8}; absent a model digest, we retain these source labels without mapping them to a different public release. Schema-constrained responses contain a goal, confidence, horizon, reason code, rationale, and optional targets. The eight goals are the same fixed slots used by the manager.
+
+Validation checks goal membership, confidence in $[0,1]$, horizon in $[1,8]$, observed target identity, and selected goal--target preconditions. A named initial-access target must be reachable with no access, and a privilege-escalation target must have user access. Free-text filtering provides an additional coarse check; it is not a proof of strategic correctness. The diagram reports 20,316 answers, of which 20,000 are valid and 316 are rejected. Rejections remain in the audit trail and are excluded from learning.
+
+The illustrated episode-level split contains 888 training and 240 test episodes, followed by caps of at most 1,200 training and 300 test records per goal across nine stage--scenario cells. Its final dataset contains 4,713 training and 1,173 test records. Caps are upper limits, so they do not imply equal class sizes. The current checkout's split utility uses a seeded episode hash rather than the diagram's stated iterative stratification, and the cap-construction script is absent. We describe the figure's data preparation as supplied design documentation, not a fully reproduced preprocessing experiment.
+
+Provenance includes model and prompt identifiers, input hashes, raw and parsed outputs, and validation outcomes. The loader pairs JSONL records with serialized graph observations and trains only on valid entries. Positional alignment and state-count checks are necessary for reliable reuse. Only the goal identity and confidence are supervised: the suggested target, horizon, and rationale remain audit metadata. In particular, a teacher horizon does not directly replace the student's persistence counter.
+
+\subsection{Part 3: transfer into the student}
+The right column first warm-starts the shared encoder, manager, and goal head, then retains the DYNAS worker for primitive actions. It illustrates three supervised passes, minibatches of sixteen, and recurrent PPO alongside an auxiliary goal update. Confidence clipping, inverse-frequency class weights, and target smoothing regulate the classification signal. The schedule reduces direct teacher influence, can re-warm it at curriculum transitions, and forces it to zero over the last tenth of bounded training.
+
+The potential-shaping branch in the diagram is distinct from goal classification. It uses observed-feature progress proxies and does not supervise the primitive action head with a generated command. Its activation is not identified by either aggregate result table. The framework also lists a fifth Test scenario, but the supplied CAP results cover only Dynamic, Bridge, VarA, and VarB; no Test outcome is inferred. Most importantly, multi-stage data collection and a curriculum-capable design do not imply that the Table~\ref{tab:comparison1} student used a training curriculum: that run is explicitly documented as no-curriculum.
+
+\section{Training the Hierarchical Student}
+\subsection{Inherited manager and worker}
+For graph observation $G_t$, let $U_t$ contain node embeddings and $h_t$ denote the recurrent global context. The inherited manager computes
+\begin{equation}
+\begin{aligned}
+ (U_t,h_t)&=f_\theta(G_t,h_{t-1}),\\
+ p_\theta(g\mid G_t,h_{t-1})&=\operatorname{softmax}(W_\theta(h_t)).
+\end{aligned}
+\end{equation}
+An IDS-feature projection is added to the manager context in the implementation. This branch can be present even when the environment disables detection. A switch gate and a persistence counter control whether a new goal is selected. The configured counter reset is four; because the counter is reset on selection and decremented on later continuation calls, we report the implementation parameter rather than asserting an exact four-action duration. A learned switch may interrupt persistence sooner.
+
+The selected slot indexes a goal embedding, refined with the current global context. The worker concatenates this vector with node representations and applies graph attention before scoring primitive actions. Subnet nodes are masked as targets. Value and stopping heads read goal-aware context and normalized episode progress. All of these modules precede the teacher extension and are credited to the existing Pen-DHRL implementation. Our auxiliary objective reaches the shared encoder, recurrent manager, IDS projection, and goal-classification head; it does not directly train the worker action head or the goal embedding bank through a goal-label loss.
+
+\subsection{Confidence-weighted discrete supervision}
+Let $\mathcal D=\{(G_i,y_i,c_i)\}_{i=1}^{N}$ be the valid training records, where $y_i\in\mathcal G$ and $c_i$ is the teacher's reported confidence. For a minibatch $B$, the implemented objective is
+\begin{equation}
+ \mathcal L_{\mathrm{goal}}=-\frac{1}{|B|}\sum_{i\in B}
+ w_i\beta_{y_i}\sum_{k=0}^{7}q_{ik}\log p_\theta(k\mid G_i,0),
+ \label{eq:goal}
+\end{equation}
+where $w_i=\operatorname{clip}(c_i,0.05,1)$ and
+\begin{equation}
+ q_{ik}=(1-\epsilon)\mathbf 1[k=y_i]+\epsilon/8.
+\end{equation}
+The zero in $p_\theta(k\mid G_i,0)$ denotes reset recurrent context for isolated teacher examples, rather than a replayed history from the collection episode. The teacher may have seen recent-action text that is not explicitly replayed in that context. This information mismatch is a reason to evaluate supervision quality carefully.
+
+With $n_k$ examples of class $k$, the optional balancing factor is
+\begin{equation}
+ \beta_k=\begin{cases}N/(m n_k),&n_k>0,\\0,&n_k=0,\end{cases}
+\end{equation}
+where $m$ is the number of represented classes. This yields sample-average class weight one before multiplication by confidence. Missing classes receive no positive target examples. Label smoothing redistributes a small target mass uniformly; it is a regularizer selected by the algorithm, not a probability distribution returned by the teacher. The implementation defaults to balancing enabled and $\epsilon=0.05$. CAP does not expose the complete invocation needed to certify these settings for its checkpoint.
+
+Confidence weighting also has a limited interpretation. The confidence is self-reported, and the available results contain no calibration experiment. Clipping at a positive floor means low-confidence labels still contribute. Balancing can amplify a rare but systematically incorrect goal. Neither mechanism creates reliable supervision without an audit of label quality and support.
+
+\subsection{Warm start, decaying supervision, and RL tail}
+The implementation first supports supervised warm-start epochs over the stored data, with the worker outside the goal-only gradient path. It then interleaves PPO updates~\cite{ppo} on simulator rollouts with minibatch goal updates. A useful shorthand for these alternating objectives is
+\begin{equation}
+ \mathcal L=\mathcal L_{\mathrm{PPO}}+\lambda_d(u)\mathcal L_{\mathrm{goal}},
+\end{equation}
+although the code takes separate optimizer steps rather than one combined backward pass. For a bounded run without curriculum transitions, the goal coefficient follows
+\begin{equation}
+ \lambda_d(u)=\begin{cases}
+ \lambda_0\exp(-u/\tau),&u<(1-\rho)U,\\
+ 0,&u\geq(1-\rho)U,
+ \end{cases}
+ \label{eq:schedule}
+\end{equation}
+where $u$ is the trainer's update-step counter and $U$ its configured total. Defaults include three warm-start epochs, a teacher batch size of sixteen, $\lambda_0=1$, $\tau=8000$, and $\rho=0.1$. These describe executable defaults, not recovered CAP hyperparameters. A hard zero is necessary because exponential decay alone never reaches an exactly RL-only phase in finite training.
+
+The final phase permits further adaptation under simulator reward after direct teacher pressure ends. It does not erase the effect of warm-start weights or prove that the student has corrected teacher errors. The optional curriculum re-warm mechanism restarts the decay at stage changes; CAP explicitly reports curriculum disabled, so that mechanism is outside this run's interpretation.
+
+
+
+\subsection{Recurrent isolation and optional shaping}
+Teacher minibatches can have a different size from live rollout batches. A goal-only forward path saves and restores the manager hidden state, current goal, goal vector, persistence counter, batch map, and episode step counter when reset is requested. It returns before action selection. This protects ongoing rollout state from being overwritten by an unrelated annotation batch. Restoring tensors does not freeze the network's weights: the auxiliary optimizer step intentionally changes parameters. The isolation property concerns state contamination, not invariance of policy outputs after training.
+
+The repository also supports potential-based reward shaping using observed-feature proxies. This is a separate channel from the classifier loss. Its implementation uses realized next-goal potentials within a rollout and zero next potential at terminal transitions; a nonterminal final step of a rollout receives zero shaping because the next goal is not yet available. That boundary omission prevents us from importing an unqualified policy-invariance guarantee for the full implemented process. CAP does not identify whether shaping was enabled, so we neither attribute its outcome to shaping nor present an ablation of it.
+
+\input{comparison_table_1.tex}
+\input{comparison_table_2.tex}
+
+\section{Experimental Protocol}
+\subsection{Two capped runs and their baselines}
+The supplied CAP report provides the base and capped TD values. Table~\ref{tab:comparison1} uses baseline values appearing in its Table~1 and the IDS-off capped checkpoint \texttt{y0qvgd5t}: 4,713 training records, final reporting epoch 200, no training curriculum, and 163 evaluated episodes per scenario. The base column has 100 reported episodes per scenario. The clarified protocol specifies IDS off for both methods during training and evaluation; this corrects the original comparison PDF's IDS-on annotation for the base column.
+
+Table~\ref{tab:comparison2} uses the Pen-DHRL base and TD values from source Table~2. The author confirms that this TD run also uses the capped Qwen dataset, with IDS on and the three-stage training curriculum on for both methods, followed by IDS-on evaluation. It is a separate trained student from Table~\ref{tab:comparison1}; we do not attach the first run's identifier, final-checkpoint status, or 163-episode count to it. The source does not separately supply those defended-run details. Baseline returns and lengths in Table~\ref{tab:comparison2} are rounded integers, so derived differences inherit their precision.
+
+The original DYNAS publication~\cite{dynas} supplies the base values through its Tables~8 and 6--7, respectively. The present analysis uses the clarified protocols above. Matching IDS state within each table addresses the defense-setting distinction; complete manifests, seeds, and checkpoint-selection records are still needed to establish that all other experimental factors were controlled. We therefore report observed differences, without significance or causal claims.
+
+\subsection{Metrics and arithmetic}
+We report reward per step, episode return, episode length, and captured hosts. Capture counts distinct sensitive hosts reaching root access, rather than all discovered or user-compromised hosts. Return is simulator utility after action costs. Higher utility and capture are desirable; shorter episodes indicate fewer interactions but must be assessed alongside coverage.
+
+For each metric $M$, the tables compute
+\begin{equation}
+ \Delta M=M_{\mathrm{cap}}-M_{\mathrm{base}},\qquad
+ \Delta M\%=100\frac{M_{\mathrm{cap}}-M_{\mathrm{base}}}{M_{\mathrm{base}}}.
+\end{equation}
+Percentage changes use the displayed source values, with one decimal place. A positive length change means longer episodes, not better performance. Reward rate and total return measure different tradeoffs: a policy can accumulate more utility by interacting longer while having lower utility per interaction. No variance estimates, training replications, or statistical tests are available from these aggregate rows.
+
+
+\section{Comparative Results and Explanation}
+\subsection{Table 1: IDS off for both methods}
+Capped TD has higher reported reward per step, return, and capture in every scenario, while its episodes are longer throughout. On Dynamic, reward per step increases from 1.49 to 1.97 ($+32.2\%$), return from 200.17 to 309.95 ($+54.8\%$), and capture from 27.80 to 32.88 ($+18.3\%$). Episode length rises by 22.86 steps ($+17.0\%$). Thus the higher return combines greater interaction consumption with higher reported utility per step; it cannot be explained by duration alone.
+
+Bridge shows a different balance. Reward per step changes by $+8.7\%$, while return rises by $43.0\%$ and episode length by $30.8\%$. Capture rises by 3.30 hosts ($+14.1\%$). The modest rate difference alongside substantially longer episodes indicates that extended interaction contributes materially to the return difference. This is an observed coverage--budget tradeoff, rather than evidence that capped supervision always shortens attack sequences.
+
+VarA and VarB have the largest relative utility differences because their base rewards are small. On VarA, reward per step changes from 0.14 to 0.42 ($+200.0\%$), and return from 46.42 to 151.01 ($+225.3\%$). Capture increases by 3.53 hosts ($+21.4\%$) with $10.7\%$ longer episodes. On VarB, return rises by $192.6\%$ and capture by $13.7\%$, while length rises by $25.0\%$. These large percentages should be read with their absolute denominators; they are not improvements in success probability or guarantees of transfer beyond the evaluated family.
+
+Across Table~\ref{tab:comparison1}, the consistent outcome is greater reported utility and coverage at a higher interaction cost. Offline goal supervision could encourage pursuit of useful intermediate objectives, but the aggregate results cannot isolate that mechanism from shared-representation changes, stopping behavior, or dataset composition.
+
+\subsection{Table 2: IDS and curriculum on for both methods}
+The defended results show greater utility per interaction. Reward per step is higher for capped TD in all four scenarios: $+9.8\%$ on Dynamic, $+19.9\%$ on Bridge, $+36.1\%$ on VarA, and $+52.6\%$ on VarB. Episodes are shorter by $2.4\%$, $21.1\%$, $32.4\%$, and $38.8\%$, respectively. The advantage therefore concerns observed utility per interaction and interaction consumption, not a uniformly larger final capture count.
+
+On Dynamic, the rate increase accompanies a return increase from 249 to 272.14 ($+9.3\%$), 2.76 fewer steps, and 0.27 more captured hosts. This is the only defended scenario where all four displayed metric directions favor capped TD. On Bridge, episodes fall from 141 to 111.25 steps while capture rises from 25.72 to 26.28; however, total return falls from 213 to 200.90 ($-5.7\%$). The student reaches slightly more sensitive hosts in fewer interactions, but accumulates less total utility under the simulator reward and cost structure.
+
+On VarA, length falls by 77.18 steps ($-32.4\%$) and return changes by only $-0.9\%$, while capture decreases by 0.43 hosts ($-2.2\%$). This suggests a substantial interaction reduction with a small decrease in recorded coverage. On VarB, 96.73 fewer steps accompany a return increase of 6.08 ($+7.3\%$), but capture decreases by 0.15 hosts ($-1.0\%$). These small capture differences cannot be judged statistically without dispersion and repeated training.
+
+Counting the indicated directions, capped TD is numerically favorable in 12 of 16 defended metric comparisons: all four rates, all four lengths, two returns, and two capture counts. This count summarizes the table; it is not a significance test, and correlated metrics do not constitute sixteen independent experiments.
+
+\subsection{Why the two tables show different patterns}
+The results support a regime-dependent reading. Under IDS-off conditions, capped TD interacts longer and captures more; under defended curriculum training, it generally uses fewer interactions and achieves higher rate, with mixed coverage changes. Defense exposure and curriculum can change the costs of continued exploration and the behavior learned by the stopping head. The framework's re-warm mechanism could also preserve goal guidance as training difficulty changes. These are plausible mechanisms, not identified causal effects: neither table ablates stopping, re-warm, shaping, or semantic labels.
+
+Cross-table subtraction would mix distinct checkpoints and training conditions. The defensible comparison is base versus capped TD within each table. A goal histogram, a worker-goal intervention, and per-action traces would help determine whether an efficiency difference actually arises from temporally extended semantic planning rather than an auxiliary loss improving ordinary state representation.
+
+\section{Discussion and Limitations}
+The extension adds a training interface around the existing DYNAS manager--worker system. It supplies observation-limited semantic labels, validates their structural consistency, records provenance, and schedules their influence. The inherited simulator, graph encoder architecture, persistence mechanism, and worker remain credited to prior work. Language-model labeling runs offline, so student execution has no teacher-query dependency; no wall-time or cost saving is quantified.
+
+The full framework provides a useful explanation of how data can reach the manager, but its numerical annotations are not a substitute for experiment manifests. The illustrated split algorithm differs from the current utility, model identity lacks a digest, and optional shaping activation is unreported. The five-scenario design has only four reported outcome rows.
+
+The strongest next controls are matched multi-seed no-teacher, shuffled-label, and heuristic-teacher runs under each protocol. Removing warm start, smoothing, balancing, the RL-only tail, and re-warm separately would isolate their roles. Goal-conditioned worker interventions are needed to validate that named goals influence behavior. Teacher confidence remains self-reported, and structural validation does not establish an optimal goal or a calibrated confidence score.
+
+Reproducibility requires the two student checkpoints, exact argument vectors, source revisions, model digest, dataset hashes, cap and split manifests, and per-episode evaluation records. The IDS-off source annotation and the defended dataset identity were clarified by the author; the accompanying source audit records both. Our manuscript artifacts reproduce all transcribed values and arithmetic, but do not regenerate historical training. Finally, all reported outcomes are simulated: they do not establish command-level reliability, vulnerability discovery, or successful assessment on live networks.
+
+\section{Conclusion}
+Pen-DHRL-TD transfers validated offline goal recommendations into the existing DYNAS hierarchical student while keeping the teacher outside policy inference. With IDS off for both methods, the capped student has higher reported utility and capture across four scenarios, at the cost of longer episodes. With IDS and curriculum on for both methods, a separate capped student has higher reward per step and shorter episodes throughout, with mixed return and capture changes. The full framework explains the collection-to-training path; controlled replications and behavioral goal tests are needed to establish the mechanism behind these differences.
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{references}
+\end{document}

@@ -1,0 +1,41 @@
+{
+  "counts": {
+    "training_candidate_states": 21044,
+    "states_with_user_access_and_observed_positive_value": 10737,
+    "accepted_training_states": 9589,
+    "accepted_train_with_priority_user_opportunity": 3980,
+    "such_states_label:ESCALATE_PRIVILEGE": 3246,
+    "such_states_label:GAIN_INITIAL_ACCESS": 161,
+    "such_states_label:RECOVER_OR_REPLAN": 573
+  },
+  "examples": [
+    {
+      "host": [
+        2,
+        6
+      ],
+      "observed_value": 100.0,
+      "observed_access": 1.0,
+      "qwen_goal": "ESCALATE_PRIVILEGE"
+    },
+    {
+      "host": [
+        3,
+        2
+      ],
+      "observed_value": 100.0,
+      "observed_access": 1.0,
+      "qwen_goal": "ESCALATE_PRIVILEGE"
+    },
+    {
+      "host": [
+        9,
+        2
+      ],
+      "observed_value": 100.0,
+      "observed_access": 1.0,
+      "qwen_goal": "ESCALATE_PRIVILEGE"
+    }
+  ],
+  "qualification": "Values read from stored student observation features, not simulator hidden state. Existing teacher v1 intentionally excludes them; using them requires an explicit versioned input-contract decision."
+}

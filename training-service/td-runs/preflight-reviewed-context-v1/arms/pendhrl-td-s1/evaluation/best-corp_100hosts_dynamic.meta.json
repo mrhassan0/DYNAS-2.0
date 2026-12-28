@@ -1,0 +1,17 @@
+{
+  "arm": {
+    "id": "pendhrl-td-s1",
+    "model": "pendhrl",
+    "mode": "td",
+    "seed": 1
+  },
+  "scenario": "corp_100hosts_dynamic",
+  "checkpoint_sha256": "c9d2f21b46a30c4cf1330dd7af31ac090debe99217d23f89d83f98f405472ccf",
+  "episode_seeds": [
+    900000,
+    900001
+  ],
+  "episodes": 2,
+  "teacher_at_inference": false,
+  "training_mode": false
+}

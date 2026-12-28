@@ -132,7 +132,13 @@ def ppo(s, raw_a, a_cnt, done, v_target, net, gamma, alpha_v, alpha_h, ppo_k, pp
 
 		# average & sum
 		loss_pi  = torch.mean(loss_pi)
-		loss_v   = alpha_v * torch.mean(loss_v)
+		# With use_a_t, loss_v only covers continue steps. If every step in the
+		# batch terminated, the mean of the empty tensor is NaN, which would
+		# poison every weight on the next optimizer step (observed with the
+		# flat baselines, whose termination rule is value <= 0). Skip the value
+		# term for such a batch instead; any batch with a continue step is
+		# unchanged.
+		loss_v   = alpha_v * torch.mean(loss_v) if loss_v.numel() > 0 else v.sum() * 0.0
 		loss_h   = alpha_h * torch.mean(loss_h)
 
 		loss = loss_pi + loss_v + loss_h

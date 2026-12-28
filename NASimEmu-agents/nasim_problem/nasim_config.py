@@ -51,6 +51,8 @@ class NASimConfig():
 		config.fully_obs = args.fully_obs
 		config.observation_format = args.observation_format
 		config.augment_with_action = args.augment_with_action
+		config.observation_context = bool(getattr(args, 'observation_context', False))
+		config.td_decision_v6 = bool(getattr(args, 'td_decision_v6', False))
 		
 		# auto scenario settings
 		config.auto_mode = getattr(args, 'auto_mode', 'off')
@@ -90,6 +92,8 @@ class NASimConfig():
 		env = NASimEmuEnv(
 			scenario_name=config.scenario_name,
 			augment_with_action=config.augment_with_action,
+			observation_context=config.observation_context,
+			td_decision_v6=config.td_decision_v6,
 			training_mode=config.training_mode,  # Pass training_mode for curriculum learning
 			curriculum_total_epochs=getattr(config, 'max_epochs', None),
 			feature_dropout_p=getattr(args, 'feature_dropout_p', 0.0),
@@ -136,6 +140,8 @@ class NASimConfig():
 		
 		argparse.add_argument('-observation_format', type=str, default='list', help="list / graph")
 		argparse.add_argument('-augment_with_action', action='store_const', const=True, help="Include the last action in observation (useful with LSTM)")
+		argparse.add_argument('--td_decision_v6', action='store_true', help='Six tasks plus two teacher annotations; requires matching v6 data and context.')
+		argparse.add_argument('--observation_context', action='store_true', help="Append shared observable progress/failure context to every policy input; use identically in TD and controls.")
 		argparse.add_argument('-net_class', type=str, default='NASimNetMLP', choices=['BaselineAgent', 'NASimNetMLP', 'NASimNetMLP_LSTM','FeudalGTM', 'NASimNetInv', 'NASimNetInvMAct', 'NASimNetInvMActTrainAT', 'NASimNetInvMActLSTM', 'NASimNetGNN', 'NASimNetGNN_MAct', 'NASimNetGNN_LSTM', 'NASimNetXAtt', 'NASimNetXAttMAct', 'NASimNetDHRL'])
 		
 		argparse.add_argument('-episode_step_limit', type=int, default=200, help="Force termination after number of steps")

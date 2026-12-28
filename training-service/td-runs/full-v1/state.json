@@ -1,0 +1,42 @@
+{
+  "status": "superseded_before_training",
+  "arms": {
+    "pendhrl-td-s1": {
+      "status": "pending",
+      "segments": []
+    },
+    "pendhrl-goalonly-s1": {
+      "status": "pending",
+      "segments": []
+    },
+    "pendhrl-baseline-s1": {
+      "status": "pending",
+      "segments": []
+    },
+    "gnn-td-s1": {
+      "status": "pending",
+      "segments": []
+    },
+    "gnn-baseline-s1": {
+      "status": "pending",
+      "segments": []
+    },
+    "invariant-td-s1": {
+      "status": "pending",
+      "segments": []
+    },
+    "invariant-baseline-s1": {
+      "status": "pending",
+      "segments": []
+    },
+    "attention-td-s1": {
+      "status": "pending",
+      "segments": []
+    },
+    "attention-baseline-s1": {
+      "status": "pending",
+      "segments": []
+    }
+  },
+  "replacement": "../full-v2"
+}

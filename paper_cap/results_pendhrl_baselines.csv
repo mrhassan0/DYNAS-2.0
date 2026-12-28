@@ -1,0 +1,9 @@
+regime,scenario,reward_per_step,episode_return,episode_length,captured_hosts,evaluation_episodes,source_table
+ids_off_training,Dynamic,1.49,200.17,134.56,27.80,100,1
+ids_off_training,Bridge,1.15,161.96,141.20,23.36,100,1
+ids_off_training,VarA,0.14,46.42,323.19,16.53,100,1
+ids_off_training,VarB,0.11,28.66,266.58,11.42,100,1
+curriculum,Dynamic,2.25,249,113,30.37,100,2
+curriculum,Bridge,1.51,213,141,25.72,100,2
+curriculum,VarA,0.61,134,238,19.62,100,2
+curriculum,VarB,0.38,83,249,14.93,100,2

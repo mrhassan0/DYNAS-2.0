@@ -1,0 +1,1 @@
+All runs stopped at the user's request. Preserve artifacts; do not restart automatically.

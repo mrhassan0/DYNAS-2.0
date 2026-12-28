@@ -33,8 +33,17 @@ class Net(Module):
             'state_dict': self.state_dict(),
             'ontology_version': self.ONTOLOGY_VERSION,
         }
+        payload['td_decision_v6']=bool(getattr(config,'td_decision_v6',False))
         if training_state is not None:
             payload['training_state'] = training_state
+        if getattr(config, 'observation_context', False):
+            from nasimemu.decision_context import runtime_context_version
+            payload['observation_context_version'] = runtime_context_version()
+        # NASimNetDHRL --dhrl_goal_success changes how subgoals end and when
+        # RECOVER may be chosen, so evaluation must use the flag too; recorded
+        # only when on, so every other checkpoint's payload is unchanged.
+        if getattr(self, 'goal_success', False):
+            payload['dhrl_goal_success'] = True
         # A power loss during torch.save must not destroy the previous usable
         # checkpoint. Write beside it and atomically replace only after the
         # complete payload has reached the filesystem interface.
@@ -44,6 +53,8 @@ class Net(Module):
 
     def load(self, file='model.pt'):
         loaded = torch.load(file, map_location=self.device)
+        if bool(loaded.get('td_decision_v6',False)) != bool(getattr(config,'td_decision_v6',False)):
+            raise ValueError('Checkpoint task/annotation contract mismatch')
 
         is_versioned = isinstance(loaded, dict) and 'state_dict' in loaded and 'ontology_version' in loaded
         if not is_versioned:
@@ -69,7 +80,27 @@ class Net(Module):
                 f"current ONTOLOGY_VERSION is {self.ONTOLOGY_VERSION}. Loading it would silently "
                 f"bind goal_bank slots to the wrong semantic meaning -- refusing to load."
             )
-        self.load_state_dict(loaded['state_dict'])
+        state_dict = loaded['state_dict']
+        if loaded.get('observation_context_version') is not None:
+            from nasimemu.decision_context import runtime_context_version
+            if not getattr(config, 'observation_context', False) or loaded['observation_context_version'] != runtime_context_version():
+                raise ValueError('Checkpoint requires its matching --observation_context input contract')
+        # An auxiliary teacher-goal head (NASimNetGNN_MAct with --llm_distill)
+        # is training-only: acting never reads it. When a checkpoint that has
+        # it is loaded into a model built without it (plain evaluation), drop
+        # those weights instead of failing the strict load.
+        if not hasattr(self, 'goal_head') and any(k.startswith('goal_head.') for k in state_dict):
+            state_dict = {k: v for k, v in state_dict.items() if not k.startswith('goal_head.')}
+            print(f"[load] {file}: ignoring training-only goal_head weights")
+        # NASimNetDHRL's worker value head (--dhrl_worker_goal_reward) is
+        # training-only as well: acting never reads it.
+        if not hasattr(self, 'worker_value_head') and any(k.startswith('worker_value_head.') for k in state_dict):
+            state_dict = {k: v for k, v in state_dict.items() if not k.startswith('worker_value_head.')}
+            print(f"[load] {file}: ignoring training-only worker_value_head weights")
+        if loaded.get('dhrl_goal_success') and not getattr(self, 'goal_success', False):
+            print(f"[load] WARNING: {file} was trained with --dhrl_goal_success but this model runs "
+                  f"without it; pass --dhrl_goal_success to evaluate it as trained.")
+        self.load_state_dict(state_dict)
         return loaded.get('training_state')
 
     def copy_weights(self, other, rho):

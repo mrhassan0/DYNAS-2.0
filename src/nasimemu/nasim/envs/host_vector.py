@@ -807,7 +807,9 @@ class HostVector:
 
     @classmethod
     def _process_idx_slice(cls):
-        return slice(cls._process_start_idx, cls.state_size)
+        # IDS fields follow the process bits. They are not process facts;
+        # observe() exposes level/multiplier separately and hides threshold.
+        return slice(cls._process_start_idx, cls._process_start_idx + cls.num_processes)
 
     @classmethod
     def get_readable(cls, vector):
